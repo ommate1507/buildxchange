@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>BuildXchange — Connection Test</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #0B1E12;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      background: #fff;
+      color: #181715;
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      max-width: 600px;
+    }
+    h1 { font-size: 20px; margin-bottom: 6px; color: #D4500A; }
+    p  { font-size: 13px; color: #666; margin-bottom: 24px; }
+    .test-row {
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+    }
+    .test-row h3 { font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+    .flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 13px;
+      min-width: 0;
+    }
+    button {
+      padding: 8px 16px;
+      background: #D4500A;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { background: #A83D07; }
+    button.green { background: #1E6B45; }
+    .result {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-family: monospace;
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.5;
+      display: none;
+    }
+    .ok  { background: #EAF5EE; color: #1E6B45; border: 1px solid #A8D5BA; display: block; }
+    .err { background: #FDF1EF; color: #C0392B; border: 1px solid #F1BCBA; display: block; }
+    .info{ background: #EEF4FD; color: #185FA5; border: 1px solid #BDD0F0; display: block; }
+    hr { border: none; border-top: 1px solid #eee; margin: 20px 0; }
+    .big-otp {
+      background: #0B1E12;
+      border-radius: 8px;
+      padding: 16px;
+      text-align: center;
+      margin-top: 10px;
+      display: none;
+    }
+    .big-otp .label { font-size: 11px; color: #6DDBA2; letter-spacing: 1px; margin-bottom: 6px; }
+    .big-otp .code  { font-size: 36px; font-weight: 700; color: #F97D3C; letter-spacing: 10px; font-family: monospace; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>BuildXchange — Connection Test</h1>
+  <p>Run these tests in order to find exactly what is failing.</p>
+
+  <!-- TEST 1: Backend Running? -->
+  <div class="test-row">
+    <h3>Test 1 — Is backend running?</h3>
+    <button onclick="t1()">Check Now</button>
+    <div id="r1" class="result"></div>
+  </div>
+
+  <!-- TEST 2: Send OTP -->
+  <div class="test-row">
+    <h3>Test 2 — Send OTP to email</h3>
+    <div class="flex">
+      <input type="email" id="t2-email" placeholder="enter your email address">
+      <button onclick="t2()">Send OTP</button>
+    </div>
+    <div id="r2" class="result"></div>
+    <div class="big-otp" id="otp-display">
+      <div class="label">YOUR OTP CODE</div>
+      <div class="code" id="otp-code-big">——————</div>
+    </div>
+  </div>
+
+  <!-- TEST 3: Verify OTP -->
+  <div class="test-row">
+    <h3>Test 3 — Verify OTP</h3>
+    <div class="flex">
+      <input type="text" id="t3-otp" placeholder="enter 6-digit OTP code" maxlength="6">
+      <button onclick="t3()">Verify</button>
+    </div>
+    <div id="r3" class="result"></div>
+  </div>
+
+  <!-- TEST 4: Register -->
+  <div class="test-row">
+    <h3>Test 4 — Register account (uses email + OTP from above)</h3>
+    <div class="flex">
+      <input type="text" id="t4-name" placeholder="Your full name">
+      <input type="tel"  id="t4-phone" placeholder="Phone number">
+    </div>
+    <div style="margin-top:8px">
+      <div class="flex">
+        <input type="password" id="t4-pwd" placeholder="Password (min 8 chars)" value="Test@1234">
+        <select id="t4-role" style="padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:13px">
+          <option value="buyer">Buyer</option>
+          <option value="seller">Seller</option>
+          <option value="surplus_seller">Site Manager</option>
+          <option value="transporter">Transporter</option>
+        </select>
+      </div>
+    </div>
+    <button onclick="t4()" style="margin-top:10px" class="green">Create Account</button>
+    <div id="r4" class="result"></div>
+  </div>
+
+  <hr>
+  <p style="font-size:12px;color:#999">
+    All tests use: <strong>http://localhost:8000/api</strong><br>
+    Make sure backend terminal shows "Application startup complete"
+  </p>
+</div>
+
+<script>
+const API         = 'http://localhost:8000/api';
+let   savedEmail  = '';
+let   savedToken  = '';
+
+function show(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className   = 'result ' + type;
+}
+
+// ── Test 1: Health ─────────────────────────────────────────────
+async function t1() {
+  show('r1', 'Checking…', 'info');
+  try {
+    const res  = await fetch('http://localhost:8000/health');
+    const data = await res.json();
+    show('r1', '✅ Backend is running!\n' + JSON.stringify(data, null, 2), 'ok');
+  } catch(e) {
+    show('r1',
+      '❌ Cannot reach backend!\n\n' +
+      'Error: ' + e.message + '\n\n' +
+      'Fix:\n' +
+      '1. Open a new Command Prompt\n' +
+      '2. Run: cd C:\\buildxchange\\backend\n' +
+      '3. Run: C:\\buildxchange\\venv\\Scripts\\activate\n' +
+      '4. Run: python run.py\n' +
+      '5. Come back and click this button again',
+      'err');
+  }
+}
+
+// ── Test 2: Send OTP ───────────────────────────────────────────
+async function t2() {
+  const email = document.getElementById('t2-email').value.trim();
+  if (!email || !email.includes('@')) {
+    show('r2', '❌ Enter a valid email address first', 'err');
+    return;
+  }
+
+  savedEmail = email;
+  show('r2', 'Sending OTP…', 'info');
+  document.getElementById('otp-display').style.display = 'none';
+
+  try {
+    const res = await fetch(`${API}/auth/email-otp/send`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ email }),
+    });
+
+    const text = await res.text();
+    let data = {};
+    try { data = JSON.parse(text); } catch(e) {}
+
+    if (!res.ok) {
+      show('r2',
+        '❌ Server error ' + res.status + '\n' +
+        'Response: ' + text.slice(0, 500),
+        'err');
+      return;
+    }
+
+    let msg = '✅ OTP sent!\nFull response: ' + JSON.stringify(data, null, 2);
+
+    // Show OTP prominently
+    if (data.dev_otp) {
+      document.getElementById('otp-code-big').textContent = data.dev_otp;
+      document.getElementById('otp-display').style.display = 'block';
+      document.getElementById('t3-otp').value = data.dev_otp;
+      msg += '\n\n⬆️ OTP code shown above and auto-filled in Test 3';
+    } else {
+      msg += '\n\nCheck your email inbox OR the backend terminal window for the OTP code';
+    }
+
+    show('r2', msg, 'ok');
+  } catch(e) {
+    show('r2',
+      '❌ Failed to fetch!\n\n' +
+      'Error: ' + e.message + '\n\n' +
+      'This means the browser cannot connect to localhost:8000\n' +
+      'Run Test 1 first to check if backend is running.',
+      'err');
+  }
+}
+
+// ── Test 3: Verify OTP ─────────────────────────────────────────
+async function t3() {
+  const otp   = document.getElementById('t3-otp').value.trim();
+  const email = savedEmail || document.getElementById('t2-email').value.trim();
+
+  if (!email) { show('r3', '❌ Run Test 2 first', 'err'); return; }
+  if (otp.length !== 6) { show('r3', '❌ OTP must be 6 digits', 'err'); return; }
+
+  show('r3', 'Verifying…', 'info');
+
+  try {
+    const res = await fetch(`${API}/auth/email-otp/verify`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ email, otp }),
+    });
+
+    const text = await res.text();
+    let data = {};
+    try { data = JSON.parse(text); } catch(e) {}
+
+    if (!res.ok) {
+      show('r3',
+        '❌ Verification failed!\nStatus: ' + res.status + '\nResponse: ' + text,
+        'err');
+      return;
+    }
+
+    savedToken = data.token;
+    show('r3',
+      '✅ OTP verified!\nToken saved for Test 4.\nToken: ' + (data.token || '').slice(0,50) + '…',
+      'ok');
+  } catch(e) {
+    show('r3', '❌ Failed to fetch: ' + e.message, 'err');
+  }
+}
+
+// ── Test 4: Register ───────────────────────────────────────────
+async function t4() {
+  const name  = document.getElementById('t4-name').value.trim();
+  const phone = document.getElementById('t4-phone').value.trim();
+  const pwd   = document.getElementById('t4-pwd').value;
+  const role  = document.getElementById('t4-role').value;
+  const email = savedEmail || document.getElementById('t2-email').value.trim();
+
+  if (!savedToken) {
+    show('r4', '❌ Run Tests 2 and 3 first to get a verify token', 'err');
+    return;
+  }
+  if (!name)  { show('r4', '❌ Enter your name',  'err'); return; }
+  if (!phone) { show('r4', '❌ Enter your phone', 'err'); return; }
+
+  show('r4', 'Registering…', 'info');
+
+  // Build payload based on role
+  const payload = {
+    role, name, email, phone, password: pwd,
+    email_verified: true,
+    verify_token:   savedToken,
+    lat: 18.5204, lng: 73.8567,
+    city: 'Pune', state: 'Maharashtra', pincode: '411001',
+  };
+
+  // Add role-specific required fields
+  if (role === 'seller') {
+    payload.enterprise_name    = name + ' Enterprises';
+    payload.enterprise_address = 'Pune, Maharashtra';
+  }
+  if (role === 'surplus_seller') {
+    payload.site_name    = 'My Construction Site';
+    payload.site_address = 'Pune, Maharashtra';
+  }
+  if (role === 'transporter') {
+    payload.vehicle_type   = 'medium_truck';
+    payload.vehicle_number = 'MH12 AB 1234';
+  }
+
+  console.log('Registering with payload:', JSON.stringify(payload, null, 2));
+
+  try {
+    const res = await fetch(`${API}/auth/register`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(payload),
+    });
+
+    const text = await res.text();
+    let data = {};
+    try { data = JSON.parse(text); } catch(e) {}
+
+    console.log('Register response:', text);
+
+    if (!res.ok) {
+      show('r4',
+        '❌ Registration failed!\nStatus: ' + res.status + '\n\n' +
+        'Error: ' + (data.detail || text.slice(0, 500)),
+        'err');
+      return;
+    }
+
+    // Save session
+    localStorage.setItem('bx_token', data.access_token);
+    localStorage.setItem('bx_user',  JSON.stringify(data.user));
+
+    show('r4',
+      '✅ Registration successful!\n\n' +
+      'Name:  ' + data.user.name  + '\n' +
+      'Email: ' + data.user.email + '\n' +
+      'Role:  ' + data.user.role  + '\n\n' +
+      'You are now logged in. Go to your dashboard:\n' +
+      'http://localhost:5500/dashboards/' + data.user.role.replace('_','-') + '.html',
+      'ok');
+
+  } catch(e) {
+    show('r4',
+      '❌ Failed to fetch!\nError: ' + e.message + '\n\n' +
+      'Backend is not reachable. Run Test 1.',
+      'err');
+  }
+}
+
+// Auto-run Test 1 on load
+window.onload = () => setTimeout(t1, 300);
+</script>
+</body>
+</html>

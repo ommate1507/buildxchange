@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cart — BuildXchange</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+</head>
+<body>
+<div id="navbar-wrap"></div>
+
+<main class="container" style="padding-top:var(--space-6);padding-bottom:var(--space-10)">
+
+  <h2 style="margin-bottom:var(--space-5)">Your Cart</h2>
+
+  <!-- Empty state -->
+  <div class="cart-empty" id="cart-empty" style="display:none">
+    <div class="empty-icon">🛒</div>
+    <h3 style="margin-bottom:8px">Your cart is empty</h3>
+    <p class="text-muted" style="margin-bottom:var(--space-5)">
+      Browse listings and add materials to your cart.
+    </p>
+    <a href="listings.html" class="btn btn-primary btn-lg">Browse Materials</a>
+  </div>
+
+  <!-- Cart content -->
+  <div class="cart-layout" id="cart-content" style="display:none">
+
+    <!-- Items list -->
+    <div>
+      <div class="card">
+        <div style="padding:var(--space-4) var(--space-5);border-bottom:1.5px solid var(--border);
+                    display:flex;align-items:center;justify-content:space-between">
+          <span style="font-weight:600;font-size:var(--text-sm)">
+            Cart Items (<span id="item-count">0</span>)
+          </span>
+          <button class="btn btn-ghost btn-sm" style="color:var(--danger)" onclick="clearCart()">
+            Clear all
+          </button>
+        </div>
+        <div id="cart-items"></div>
+      </div>
+    </div>
+
+    <!-- Order summary -->
+    <div>
+      <div class="card" style="position:sticky;top:80px">
+        <div style="padding:var(--space-4) var(--space-5);background:var(--gray-50);
+                    border-bottom:1.5px solid var(--border);font-weight:600;font-size:var(--text-sm)">
+          Order Summary
+        </div>
+        <div style="padding:var(--space-4) var(--space-5)">
+          <div id="summary-rows"></div>
+          <hr style="border:none;border-top:1.5px solid var(--border);margin:var(--space-4) 0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2)">
+            <span style="font-size:var(--text-sm);color:var(--text-muted)">Subtotal</span>
+            <span style="font-weight:600" id="subtotal">₹0</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2)">
+            <span style="font-size:var(--text-sm);color:var(--text-muted)">GST (18%)</span>
+            <span id="gst-amount">₹0</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2)">
+            <span style="font-size:var(--text-sm);color:var(--text-muted)">Delivery</span>
+            <span style="color:var(--green);font-weight:500">Calculated at checkout</span>
+          </div>
+          <hr style="border:none;border-top:1.5px solid var(--border);margin:var(--space-3) 0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-5)">
+            <span style="font-family:var(--font-display);font-size:var(--text-lg);font-weight:700">Total</span>
+            <span style="font-family:var(--font-display);font-size:var(--text-xl);font-weight:700;color:var(--brand)" id="total-amount">₹0</span>
+          </div>
+          <div id="savings-row" style="display:none;background:var(--green-light);border-radius:var(--radius-md);padding:10px 14px;margin-bottom:var(--space-4);font-size:var(--text-xs);color:var(--green);font-weight:500">
+            🎉 You save <span id="savings-amount">₹0</span> vs market price!
+          </div>
+          <button class="btn btn-primary btn-full btn-lg" onclick="proceedToCheckout()">
+            Proceed to Checkout →
+          </button>
+          <a href="listings.html" class="btn btn-outline btn-full" style="margin-top:var(--space-3);text-align:center">
+            Continue Shopping
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../assets/js/utils.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/api.js"></script>
+<script>
+/* ============================================================
+   cart.html — Fixed cart rendering
+
+   BUG THAT WAS CAUSING BLANK PAGE:
+   1. Cart was reading from API which required auth, but
+      cart should be purely localStorage-based until checkout
+   2. The renderCart() was called before DOM was ready
+   3. Missing null checks on localStorage data
+   ============================================================ */
+
+// BACKEND is already declared in auth.js — do not redeclare
+
+function getCart() {
+  try {
+    return JSON.parse(localStorage.getItem('bx_cart') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveCart(cart) {
+  localStorage.setItem('bx_cart', JSON.stringify(cart));
+  updateNavBadge();
+}
+
+function updateNavBadge() {
+  const cart  = getCart();
+  const count = cart.reduce((s, i) => s + (i.qty || 1), 0);
+  const badge = document.getElementById('nav-cart-count');
+  if (badge) badge.textContent = count;
+}
+
+function fmt(n) {
+  return '₹' + Number(n || 0).toLocaleString('en-IN');
+}
+
+async function renderCart() {
+  const cart = getCart();
+
+  if (!cart.length) {
+    document.getElementById('cart-empty').style.display   = 'block';
+    document.getElementById('cart-content').style.display = 'none';
+    return;
+  }
+
+  document.getElementById('cart-empty').style.display   = 'none';
+  document.getElementById('cart-content').style.display = 'grid';
+  document.getElementById('item-count').textContent = cart.length;
+
+  // Try to fetch fresh listing data — but use stored data as fallback
+  const enriched = [];
+  for (const item of cart) {
+    let data = item;
+    try {
+      const res = await fetch(`${BACKEND}/listings/${item.listing_id}`);
+      if (res.ok) {
+        const listing = await res.json();
+        data = { ...item, ...listing, qty: item.qty };
+      }
+    } catch { /* use stored data */ }
+    enriched.push(data);
+  }
+
+  // Render items
+  const itemsEl = document.getElementById('cart-items');
+  itemsEl.innerHTML = enriched.map((item, idx) => {
+    const qty        = item.qty || 1;
+    const price      = parseFloat(item.price || 0);
+    const lineTotal  = price * qty;
+    const marketLine = item.market_price ? parseFloat(item.market_price) * qty : 0;
+    const saving     = marketLine > lineTotal ? marketLine - lineTotal : 0;
+
+    return `
+      <div style="display:flex;gap:var(--space-4);padding:var(--space-4) var(--space-5);
+                  border-bottom:1.5px solid var(--border);align-items:flex-start"
+           id="cart-item-${idx}">
+        <!-- Image -->
+        <div style="width:80px;height:80px;flex-shrink:0;border-radius:var(--radius-md);
+                    background:var(--gray-100);overflow:hidden;display:flex;
+                    align-items:center;justify-content:center;font-size:32px">
+          ${item.image_urls && item.image_urls.length
+            ? `<img src="${item.image_urls[0]}" style="width:100%;height:100%;object-fit:cover">`
+            : (item.category_icon || '📦')}
+        </div>
+        <!-- Details -->
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;font-size:var(--text-sm);margin-bottom:3px;
+                      overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+            ${item.name || 'Product'}
+          </div>
+          <div style="font-size:var(--text-xs);color:var(--text-muted);margin-bottom:10px">
+            ${item.seller_name || ''}
+            ${item.condition === 'surplus' ? '<span class="badge badge-surplus" style="margin-left:6px">Surplus</span>' : ''}
+          </div>
+          <!-- Qty controls -->
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="display:flex;align-items:center;border:1.5px solid var(--border);
+                        border-radius:var(--radius-md);overflow:hidden">
+              <button onclick="changeQty(${idx}, -1)"
+                style="width:34px;height:34px;border:none;background:var(--gray-50);
+                       font-size:16px;cursor:pointer;font-weight:600;color:var(--text-secondary)">
+                −
+              </button>
+              <span style="width:40px;text-align:center;font-size:var(--text-sm);font-weight:600">
+                ${qty}
+              </span>
+              <button onclick="changeQty(${idx}, 1)"
+                style="width:34px;height:34px;border:none;background:var(--gray-50);
+                       font-size:16px;cursor:pointer;font-weight:600;color:var(--text-secondary)">
+                +
+              </button>
+            </div>
+            <span style="font-size:var(--text-xs);color:var(--text-muted)">
+              ${item.unit || 'unit'} × ${fmt(price)}
+            </span>
+          </div>
+        </div>
+        <!-- Price + remove -->
+        <div style="text-align:right;flex-shrink:0">
+          <div style="font-family:var(--font-display);font-size:var(--text-lg);
+                      font-weight:700;color:var(--brand)">${fmt(lineTotal)}</div>
+          ${saving > 0
+            ? `<div style="font-size:var(--text-xs);color:var(--green)">Save ${fmt(saving)}</div>`
+            : ''}
+          <button onclick="removeItem(${idx})"
+            style="margin-top:8px;font-size:var(--text-xs);color:var(--danger);
+                   background:none;border:none;cursor:pointer;font-family:inherit">
+            Remove
+          </button>
+        </div>
+      </div>`;
+  }).join('');
+
+  // Summary
+  let subtotal = 0, totalSavings = 0;
+  enriched.forEach(item => {
+    const qty   = item.qty || 1;
+    const price = parseFloat(item.price || 0);
+    subtotal   += price * qty;
+    if (item.market_price && parseFloat(item.market_price) > price) {
+      totalSavings += (parseFloat(item.market_price) - price) * qty;
+    }
+  });
+
+  const gst   = subtotal * 0.18;
+  const total = subtotal + gst;
+
+  document.getElementById('subtotal').textContent    = fmt(subtotal);
+  document.getElementById('gst-amount').textContent  = fmt(gst);
+  document.getElementById('total-amount').textContent = fmt(total);
+
+  if (totalSavings > 0) {
+    document.getElementById('savings-row').style.display   = 'block';
+    document.getElementById('savings-amount').textContent  = fmt(totalSavings);
+  }
+}
+
+function changeQty(idx, delta) {
+  const cart = getCart();
+  if (!cart[idx]) return;
+  const maxQty = cart[idx].max_qty || 9999;
+  cart[idx].qty = Math.max(1, Math.min((cart[idx].qty || 1) + delta, maxQty));
+  saveCart(cart);
+  renderCart();
+}
+
+function removeItem(idx) {
+  const cart = getCart();
+  cart.splice(idx, 1);
+  saveCart(cart);
+  renderCart();
+  if (typeof Toast !== 'undefined') Toast.show('Item removed', 'success');
+}
+
+function clearCart() {
+  if (!confirm('Clear all items from cart?')) return;
+  saveCart([]);
+  renderCart();
+}
+
+function proceedToCheckout() {
+  const cart = getCart();
+  if (!cart.length) return;
+
+  if (!Auth.isLoggedIn()) {
+    localStorage.setItem('bx_redirect_after_login', 'checkout.html');
+    window.location.href = 'login.html';
+    return;
+  }
+  window.location.href = 'checkout.html';
+}
+
+// ── Init ──────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  loadComponent('#navbar-wrap', '../components/navbar.html');
+  renderCart();
+});
+</script>
+</body>
+</html>

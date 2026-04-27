@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register — BuildXchange</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <style>
+    .role-section-title { font-size:14px;font-weight:600;color:var(--gray-700);margin-bottom:16px;padding-bottom:10px;border-bottom:1px solid var(--border); }
+    .material-chip { display:flex;align-items:center;gap:6px;background:var(--gray-50);padding:6px 12px;border-radius:20px;border:1px solid var(--border);cursor:pointer;font-size:13px; }
+    .material-chip input { accent-color:var(--brand); }
+    .map-box  { border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden; }
+    .map-bar  { display:flex;gap:8px;padding:10px;background:#fff;border-bottom:1px solid var(--border); }
+    .map-bar input { flex:1;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-md);font-size:13px;font-family:var(--font-sans);outline:none; }
+    .map-bar input:focus { border-color:var(--brand); }
+    .mbtn { padding:8px 14px;border:none;border-radius:var(--radius-md);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--font-sans);white-space:nowrap; }
+    .mbtn-s { background:var(--brand);color:#fff; }
+    .mbtn-l { background:var(--green);color:#fff; }
+    #reg-map { height:220px;background:var(--gray-100); }
+    .map-ph  { display:flex;flex-direction:column;align-items:center;justify-content:center;height:200px;color:var(--text-muted);font-size:13px;text-align:center;padding:20px;gap:8px; }
+    .loc-bar { display:none;align-items:center;gap:8px;padding:10px 14px;background:var(--green-light);border-top:1px solid var(--green-border);font-size:12px;color:var(--green);font-weight:500; }
+    .loc-bar.show { display:flex; }
+    .loc-bar .addr { flex:1;color:var(--gray-700);font-weight:400; }
+  </style>
+</head>
+<body>
+
+<div id="otp-wrap">
+  <!-- OTP modal is pre-loaded below via script -->
+</div>
+
+<div class="register-page">
+
+  <aside class="register-brand">
+    <div class="brand-logo">Build<span class="accent">X</span>change</div>
+    <p class="brand-tagline">India's circular economy for construction materials</p>
+    <div class="brand-feature"><div class="icon">🏗️</div><div><h4>Sell Surplus Materials</h4><p>Turn leftover materials into money.</p></div></div>
+    <div class="brand-feature"><div class="icon">💰</div><div><h4>Buy at Lower Cost</h4><p>Save 15–40% vs new stock.</p></div></div>
+    <div class="brand-feature"><div class="icon">📍</div><div><h4>Location-Based Matching</h4><p>Find nearby materials instantly.</p></div></div>
+    <p class="text-xs" style="color:rgba(255,255,255,0.3);margin-top:auto;padding-top:32px">
+      Already registered? <a href="login.html" style="color:#F97D3C;font-weight:500">Login →</a>
+    </p>
+  </aside>
+
+  <main class="register-form-area">
+    <div style="max-width:540px;margin:0 auto">
+
+      <h2>Create your account</h2>
+      <p class="subtitle">Takes less than 2 minutes</p>
+
+      <div class="steps">
+        <div class="step active" data-step="1"><div class="step-dot">1</div><div class="step-label">Basic Info</div></div>
+        <div class="step"        data-step="2"><div class="step-dot">2</div><div class="step-label">Location</div></div>
+        <div class="step"        data-step="3"><div class="step-dot">3</div><div class="step-label">Details</div></div>
+        <div class="step"        data-step="4"><div class="step-dot">4</div><div class="step-label">Verify</div></div>
+      </div>
+
+      <!-- STEP 1 -->
+      <div id="step-1">
+        <div class="role-tabs">
+          <div class="role-tab active" data-role="buyer"          onclick="pickRole('buyer',this)"><div class="role-icon">🛒</div><div class="role-label">Buyer</div><div class="role-desc">Buy materials</div></div>
+          <div class="role-tab"        data-role="seller"         onclick="pickRole('seller',this)"><div class="role-icon">📦</div><div class="role-label">Seller</div><div class="role-desc">Sell new stock</div></div>
+          <div class="role-tab"        data-role="surplus_seller" onclick="pickRole('surplus_seller',this)"><div class="role-icon">🏗️</div><div class="role-label">Site Manager</div><div class="role-desc">Sell surplus</div></div>
+          <div class="role-tab"        data-role="transporter"    onclick="pickRole('transporter',this)"><div class="role-icon">🚛</div><div class="role-label">Transporter</div><div class="role-desc">Deliver goods</div></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">Full Name <span class="required">*</span></label><input type="text" id="i-name" class="form-control" placeholder="Enter your full name"></div>
+          <div class="form-group"><label class="form-label">Phone <span class="required">*</span></label><input type="tel" id="i-phone" class="form-control" placeholder="Enter your 10-digit mobile number"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email <span class="required">*</span></label>
+          <input type="email" id="i-email" class="form-control" placeholder="Enter your email address">
+          <span class="form-hint">OTP will be sent here to verify</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">Password <span class="required">*</span></label><input type="password" id="i-pwd" class="form-control" placeholder="Create a strong password (min 8 characters)"></div>
+          <div class="form-group"><label class="form-label">Confirm Password <span class="required">*</span></label><input type="password" id="i-pwd2" class="form-control" placeholder="Re-enter your password to confirm"></div>
+        </div>
+        <button class="btn btn-primary btn-full btn-lg" onclick="next1()">Continue →</button>
+        <p style="text-align:center;margin-top:14px;font-size:13px;color:var(--text-muted)">
+          Already registered? <a href="login.html" class="auth-link">Login</a>
+        </p>
+      </div>
+
+      <!-- STEP 2 — Location -->
+      <div id="step-2" style="display:none">
+        <h3 style="font-size:15px;margin-bottom:6px">Your Location</h3>
+        <p class="text-sm text-muted" style="margin-bottom:16px">Used to show nearby listings and delivery costs.</p>
+        <div class="map-box">
+          <div class="map-bar">
+            <input type="text" id="loc-q" placeholder="Search city, area or pincode…"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();searchLoc();}">
+            <button class="mbtn mbtn-s" onclick="searchLoc()">🔍 Search</button>
+            <button class="mbtn mbtn-l" onclick="myLoc()">📡 My Location</button>
+          </div>
+          <div id="reg-map">
+            <div class="map-ph" id="map-ph">
+              <div style="font-size:32px">🗺️</div>
+              <div>Map loads with Google Maps API key</div>
+              <div class="text-xs">Use manual address below — it works without a map</div>
+            </div>
+          </div>
+          <div class="loc-bar" id="loc-bar"><span>📍</span><span class="addr" id="loc-bar-txt">—</span></div>
+        </div>
+        <div class="form-group" style="margin-top:14px">
+          <label class="form-label">Manual Address <span style="font-size:11px;font-weight:400;color:var(--text-muted)">(works without map)</span></label>
+          <input type="text" id="i-addr" class="form-control" placeholder="Enter your full address (e.g. Kothrud, Pune, Maharashtra 411038)" oninput="manualAddr(this.value)">
+        </div>
+        <input type="hidden" id="i-lat"><input type="hidden" id="i-lng">
+        <input type="hidden" id="i-city"><input type="hidden" id="i-state"><input type="hidden" id="i-pin">
+        <div class="flex gap-3" style="margin-top:16px">
+          <button class="btn btn-outline" onclick="showStep(1)">← Back</button>
+          <button class="btn btn-primary btn-lg" style="flex:1" onclick="next2()">Continue →</button>
+        </div>
+      </div>
+
+      <!-- STEP 3 — Role Details -->
+      <div id="step-3" style="display:none">
+        <div id="role-area"></div>
+        <div class="flex gap-3" style="margin-top:16px">
+          <button class="btn btn-outline" onclick="showStep(2)">← Back</button>
+          <button class="btn btn-primary btn-lg" id="otp-btn" style="flex:1" onclick="next3()">Send Verification Email →</button>
+        </div>
+      </div>
+
+      <!-- STEP 4 -->
+      <div id="step-4" style="display:none;text-align:center;padding:48px 0">
+        <div style="font-size:52px;margin-bottom:16px">✉️</div>
+        <h3 style="margin-bottom:8px">Check your email</h3>
+        <p class="text-muted" style="margin-bottom:6px">A 6-digit code was sent to</p>
+        <strong id="s4-email" style="font-size:15px;color:var(--brand)">—</strong>
+        <div style="margin-top:14px;padding:12px 16px;background:var(--gray-50);border-radius:8px;font-size:12px;color:var(--text-muted);line-height:1.9">
+          📌 Check your <strong>spam folder</strong> too.
+        </div>
+        <button class="btn btn-outline btn-sm" style="margin-top:20px" onclick="showStep(1)">← Start over</button>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script src="../assets/js/utils.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/api.js"></script>
+<script>
+/* ============================================================
+   Registration logic
+   ============================================================ */
+// BACKEND is already declared in auth.js — do not redeclare
+
+let role    = 'buyer';
+let payload = {};
+let gmap    = null, gmarker = null, geocoder = null, mapsOk = false;
+
+// ── Role templates ─────────────────────────────────────────────
+const ROLES = {
+  buyer: {
+    html: `<div class="role-section-title">Construction Site <span style="font-size:12px;font-weight:400;color:var(--text-muted)">(optional)</span></div>
+      <div class="form-group"><label class="form-label">Site Name</label><input type="text" id="r-site-name" class="form-control" placeholder="Enter your construction site name"></div>
+      <div class="form-group"><label class="form-label">Site Address</label><input type="text" id="r-site-addr" class="form-control" placeholder="Enter your construction site address"></div>
+      <div class="form-group"><label class="form-label">Construction Type</label>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px">
+          <label class="check-item"><input type="radio" name="ctype" value="residential" checked> Residential</label>
+          <label class="check-item"><input type="radio" name="ctype" value="commercial"> Commercial</label>
+          <label class="check-item"><input type="radio" name="ctype" value="industrial"> Industrial</label>
+        </div>
+      </div>`,
+    collect:  () => ({ site_name: g('r-site-name'), site_address: g('r-site-addr'), construction_type: rb('ctype') || 'residential' }),
+    validate: () => true,
+  },
+  seller: {
+    html: `<div class="role-section-title">Business Details</div>
+      <div class="form-grid">
+        <div class="form-group"><label class="form-label">Business Name <span class="required">*</span></label><input type="text" id="r-biz-name" class="form-control" placeholder="Enter your business or shop name" autofocus></div>
+        <div class="form-group"><label class="form-label">GST Number <span style="font-size:11px;color:var(--text-muted)">(optional)</span></label><input type="text" id="r-gst" class="form-control" placeholder="Enter your 15-digit GST number"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Business Address <span class="required">*</span></label><input type="text" id="r-biz-addr" class="form-control" placeholder="Enter your shop or warehouse address"></div>
+      <div class="form-group"><label class="form-label">Materials You Sell <span style="font-size:11px;color:var(--text-muted)">(tick all that apply)</span></label>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+          ${['Cement','Sand','Steel','Bricks','Plumbing','Electrical','Paint','Glass','Tiles','Wood'].map(m=>`<label class="material-chip"><input type="checkbox" name="mtypes" value="${m.toLowerCase()}"> ${m}</label>`).join('')}
+        </div>
+      </div>`,
+    collect:  () => ({ enterprise_name: g('r-biz-name'), enterprise_address: g('r-biz-addr'), gst_number: g('r-gst'), material_types: [...document.querySelectorAll('[name="mtypes"]:checked')].map(c=>c.value) }),
+    validate: () => { if(!g('r-biz-name')){toast('Enter business name','error');return false;} if(!g('r-biz-addr')){toast('Enter business address','error');return false;} return true; },
+  },
+  surplus_seller: {
+    html: `<div class="role-section-title">Construction Site Details</div>
+      <div class="form-group"><label class="form-label">Site Name <span class="required">*</span></label><input type="text" id="r-ss-name" class="form-control" placeholder="Enter your construction site name"></div>
+      <div class="form-group"><label class="form-label">Site Address <span class="required">*</span></label><input type="text" id="r-ss-addr" class="form-control" placeholder="Enter your construction site address"></div>
+      <div class="form-group"><label class="form-label">Project Stage</label>
+        <select id="r-stage" class="form-control"><option value="foundation">Foundation</option><option value="structure">Structure</option><option value="finishing">Finishing</option><option value="completed">Completed</option></select>
+      </div>`,
+    collect:  () => ({ site_name: g('r-ss-name'), site_address: g('r-ss-addr'), completion_stage: sv('r-stage') }),
+    validate: () => { if(!g('r-ss-name')){toast('Enter site name','error');return false;} if(!g('r-ss-addr')){toast('Enter site address','error');return false;} return true; },
+  },
+  transporter: {
+    html: `<div class="role-section-title">Vehicle Details</div>
+      <div class="form-grid">
+        <div class="form-group"><label class="form-label">Vehicle Type <span class="required">*</span></label>
+          <select id="r-vtype" class="form-control"><option value="">Select type</option><option value="mini_truck">Mini Truck (1 ton)</option><option value="pickup">Pickup Van</option><option value="medium_truck">Medium Truck (5 ton)</option><option value="heavy_truck">Heavy Truck (10+ ton)</option></select>
+        </div>
+        <div class="form-group"><label class="form-label">Vehicle Number <span class="required">*</span></label><input type="text" id="r-vnum" class="form-control" placeholder="Enter your vehicle number (e.g. MH12 AB 1234)"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Load Capacity (kg)</label><input type="number" id="r-cap" class="form-control" placeholder="Enter maximum load capacity in kg"></div>
+      <div class="form-group"><label class="form-label">Operating Area</label><input type="text" id="r-area" class="form-control" placeholder="Enter your delivery service area"></div>`,
+    collect:  () => ({ vehicle_type: sv('r-vtype'), vehicle_number: g('r-vnum'), capacity_kg: parseFloat(document.getElementById('r-cap')?.value)||null, operating_area: g('r-area') }),
+    validate: () => { if(!sv('r-vtype')){toast('Select vehicle type','error');return false;} if(!g('r-vnum')){toast('Enter vehicle number','error');return false;} return true; },
+  },
+};
+
+// ── Helpers ───────────────────────────────────────────────────
+const g    = id => (document.getElementById(id)?.value||'').trim();
+const sv   = id =>  document.getElementById(id)?.value||'';
+const rb   = nm => document.querySelector(`[name="${nm}"]:checked`)?.value||'';
+const toast = (msg, type) => { if(typeof Toast!=='undefined') Toast.show(msg,type); else alert(msg); };
+
+function pickRole(r, el) {
+  role = r;
+  document.querySelectorAll('.role-tab').forEach(t => t.classList.remove('active'));
+  if(el) el.classList.add('active');
+}
+
+function showStep(n) {
+  [1,2,3,4].forEach(i => {
+    const el = document.getElementById(`step-${i}`);
+    if(el) el.style.display = (i===n) ? '' : 'none';
+  });
+  document.querySelectorAll('.step').forEach(s => {
+    const sn = parseInt(s.dataset.step);
+    s.classList.toggle('active', sn===n);
+    s.classList.toggle('done',   sn<n);
+  });
+  if(n===2 && gmap) setTimeout(()=>google.maps.event.trigger(gmap,'resize'),150);
+}
+
+// ── Step 1 ────────────────────────────────────────────────────
+function next1() {
+  const name=g('i-name'),email=g('i-email'),phone=g('i-phone');
+  const pwd=document.getElementById('i-pwd')?.value||'';
+  const pwd2=document.getElementById('i-pwd2')?.value||'';
+  if(!name)               return toast('Enter your full name','error');
+  if(!email.includes('@'))return toast('Enter a valid email','error');
+  if(!phone)              return toast('Enter your phone number','error');
+  if(pwd.length<8)        return toast('Password needs at least 8 characters','error');
+  if(pwd!==pwd2)          return toast('Passwords do not match','error');
+  showStep(2);
+  // Auto-detect location when entering step 2
+  setTimeout(() => { if(!g('i-lat')) myLoc(); }, 500);
+}
+
+// ── Step 2 → render role fields ──────────────────────────────
+function next2() {
+  const cfg=ROLES[role], area=document.getElementById('role-area');
+  if(area && cfg) area.innerHTML = cfg.html;
+  showStep(3);
+}
+
+// ── Step 3 → send OTP ─────────────────────────────────────────
+async function next3() {
+  const cfg = ROLES[role];
+  if(cfg && !cfg.validate()) return;
+
+  const roleData = cfg ? cfg.collect() : {};
+  payload = {
+    role,
+    name:     g('i-name'),
+    email:    g('i-email').toLowerCase(),
+    phone:    g('i-phone'),
+    password: document.getElementById('i-pwd')?.value||'',
+    lat:  parseFloat(g('i-lat')) || null,
+    lng:  parseFloat(g('i-lng')) || null,
+    city: g('i-city')||null, state: g('i-state')||null, pincode: g('i-pin')||null,
+    ...roleData,
+  };
+
+  const btn = document.getElementById('otp-btn');
+  if(btn) { btn.textContent='Sending…'; btn.disabled=true; }
+
+  try {
+    const res = await fetch(`${BACKEND}/auth/email-otp/send`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ email: payload.email }),
+    });
+
+    const data = await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error(data.detail || `Server error ${res.status}`);
+
+    // Show step 4 info panel, then open the already-loaded OTP modal
+    showStep(4);
+    document.getElementById('s4-email').textContent = payload.email;
+
+    if(typeof EmailOTP !== 'undefined') {
+      EmailOTP.openModal(payload.email, async (verifyData) => {
+        await doRegister(verifyData.token);
+      });
+    } else {
+      toast('OTP modal failed to load. Please refresh and try again.', 'error');
+    }
+
+  } catch(err) {
+    console.error('[REG] OTP error:', err);
+    toast(err.message || 'Could not send OTP. Is backend running on port 8000?', 'error');
+  } finally {
+    if(btn) { btn.textContent='Send Verification Email →'; btn.disabled=false; }
+  }
+}
+
+// ── Complete registration ──────────────────────────────────────
+async function doRegister(verifyToken) {
+  const body = { ...payload, email_verified: true, verify_token: verifyToken };
+
+  try {
+    const res  = await fetch(`${BACKEND}/auth/register`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(body),
+    });
+
+    const data = await res.json().catch(()=>({}));
+
+    if(!res.ok) {
+      const errorMsg = Array.isArray(data.detail)
+        ? data.detail.map(d => d.msg).join(', ')
+        : (data.detail || data.message || `Error ${res.status}`);
+      throw new Error(errorMsg);
+    }
+
+    Auth.setSession(data.access_token, data.user);
+
+    if(payload.lat) {
+      localStorage.setItem('bx_location', JSON.stringify({lat:payload.lat, lng:payload.lng}));
+      localStorage.setItem('bx_location_name', payload.city || payload.state || 'Your area');
+    }
+
+    toast('Account created! Welcome to BuildXchange 🎉', 'success');
+    setTimeout(() => Auth.goToDashboard(data.user.role), 1200);
+
+  } catch(err) {
+    let msg = err.message;
+    if(msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
+      msg = 'Cannot connect to backend. Make sure it is running on port 8000.';
+    } else if(msg.includes('already exists')) {
+      msg = 'Email already registered. Please login instead.';
+    } else if(msg.includes('verify') || msg.includes('token')) {
+      msg = 'Verification expired. Please start over.';
+    }
+    toast(msg, 'error');
+    if(typeof EmailOTP !== 'undefined') EmailOTP.close();
+    showStep(1);
+  }
+}
+
+// ── Maps ──────────────────────────────────────────────────────
+window.onMapsReady = function() {
+  mapsOk = true; geocoder = new google.maps.Geocoder();
+  const ph = document.getElementById('map-ph');
+  if(ph) ph.style.display='none';
+  const el = document.getElementById('reg-map');
+  el.style.height='240px';
+  gmap = new google.maps.Map(el, { zoom:13, center:{lat:18.5204,lng:73.8567}, mapTypeControl:false, streetViewControl:false });
+  gmarker = new google.maps.Marker({ position:{lat:18.5204,lng:73.8567}, map:gmap, draggable:true });
+  gmarker.addListener('dragend', e => revGeocode(e.latLng.lat(), e.latLng.lng()));
+  gmap.addListener('click', e => { gmarker.setPosition(e.latLng); revGeocode(e.latLng.lat(), e.latLng.lng()); });
+  const ac = new google.maps.places.Autocomplete(document.getElementById('loc-q'),
+    { componentRestrictions:{country:'in'}, fields:['geometry','formatted_address','address_components'] });
+  ac.addListener('place_changed', () => {
+    const p = ac.getPlace();
+    if(!p.geometry) return;
+    setLoc(p.geometry.location.lat(), p.geometry.location.lng(), p.formatted_address, p.address_components||[]);
+  });
+};
+
+function revGeocode(lat,lng) {
+  if(!geocoder) { setLoc(lat,lng,`${lat.toFixed(5)}, ${lng.toFixed(5)}`,[]);return; }
+  geocoder.geocode({location:{lat,lng}},(results,status)=>{
+    if(status==='OK'&&results[0]) setLoc(lat,lng,results[0].formatted_address,results[0].address_components||[]);
+    else setLoc(lat,lng,`${lat.toFixed(4)}, ${lng.toFixed(4)}`,[]);
+  });
+}
+
+function setLoc(lat,lng,address,comps) {
+  let city='',state='',pin='';
+  comps.forEach(c=>{
+    if(c.types.includes('locality')) city=c.long_name;
+    if(c.types.includes('administrative_area_level_1')) state=c.long_name;
+    if(c.types.includes('postal_code')) pin=c.long_name;
+  });
+  document.getElementById('i-lat').value=lat;
+  document.getElementById('i-lng').value=lng;
+  document.getElementById('i-city').value=city;
+  document.getElementById('i-state').value=state;
+  document.getElementById('i-pin').value=pin;
+  document.getElementById('i-addr').value=address;
+  document.getElementById('loc-bar').classList.add('show');
+  document.getElementById('loc-bar-txt').textContent=address;
+  if(gmap&&gmarker){gmap.setCenter({lat:parseFloat(lat),lng:parseFloat(lng)});gmarker.setPosition({lat:parseFloat(lat),lng:parseFloat(lng)});}
+}
+
+function searchLoc() {
+  const q = g('loc-q');
+  if(!q){toast('Enter a location to search','error');return;}
+  if(!mapsOk||!geocoder){ document.getElementById('i-addr').value=q; document.getElementById('loc-bar').classList.add('show'); document.getElementById('loc-bar-txt').textContent=q; return; }
+  geocoder.geocode({address:q+', India'},(results,status)=>{
+    if(status==='OK'&&results[0]){const loc=results[0].geometry.location; setLoc(loc.lat(),loc.lng(),results[0].formatted_address,results[0].address_components||[]);}
+    else toast('Location not found','error');
+  });
+}
+
+function myLoc() {
+  if(!navigator.geolocation){toast('Geolocation not supported','error');return;}
+  toast('Detecting location…');
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const {latitude:lat,longitude:lng}=pos.coords;
+      if(mapsOk&&gmap&&gmarker){gmap.setCenter({lat,lng});gmarker.setPosition({lat,lng});revGeocode(lat,lng);}
+      else{setLoc(lat,lng,`${lat.toFixed(5)}, ${lng.toFixed(5)}`,[]);toast('Location captured!','success');}
+    },
+    err=>{const m={1:'Allow location access.',2:'Location unavailable.',3:'Timed out.'};toast(m[err.code]||'Could not get location.','error');},
+    {enableHighAccuracy:true,timeout:10000}
+  );
+}
+
+function manualAddr(val) {
+  if(!val.trim()) return;
+  document.getElementById('loc-bar').classList.add('show');
+  document.getElementById('loc-bar-txt').textContent=val;
+}
+
+// ── Init ──────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  Auth.redirectIfLoggedIn();
+  const rp = new URLSearchParams(window.location.search).get('role');
+  if(rp){const el=document.querySelector(`[data-role="${rp}"]`);if(el)pickRole(rp,el);}
+});
+</script>
+<script src="https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_KEY&libraries=places&callback=onMapsReady" async defer onerror="console.warn('Maps key missing')"></script>
+<script>
+// Pre-load OTP modal component so EmailOTP is always defined before next3() runs
+fetch('../components/email-otp.html')
+  .then(r => r.text())
+  .then(html => {
+    document.getElementById('otp-wrap').innerHTML = html;
+    document.getElementById('otp-wrap').querySelectorAll('script').forEach(old => {
+      const s = document.createElement('script');
+      s.textContent = old.textContent;
+      document.body.appendChild(s);
+    });
+  })
+  .catch(e => console.warn('OTP component load failed:', e));
+</script>
+</body>
+</html>

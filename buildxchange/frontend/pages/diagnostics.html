@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>BuildXchange — Backend Diagnostics</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 700px; margin: 40px auto; padding: 20px; background: #f9f9f9; }
+    h1   { color: #D4500A; }
+    .test { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+    .test h3 { margin: 0 0 8px; font-size: 14px; }
+    button { background: #D4500A; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    button:hover { background: #A83D07; }
+    .result { margin-top: 10px; padding: 10px; border-radius: 6px; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+    .ok  { background: #EAF5EE; color: #1E6B45; border: 1px solid #A8D5BA; }
+    .err { background: #FDF1EF; color: #C0392B; border: 1px solid #F1BCBA; }
+    input { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 8px; font-size: 13px; box-sizing: border-box; }
+    label { font-size: 12px; color: #666; display: block; margin-bottom: 3px; }
+  </style>
+</head>
+<body>
+
+<h1>BuildXchange — Backend Diagnostics</h1>
+<p style="color:#666;font-size:13px">Run these tests to find where registration is failing.</p>
+
+<!-- Test 1: Health -->
+<div class="test">
+  <h3>Test 1 — Backend Health Check</h3>
+  <button onclick="testHealth()">Run Test</button>
+  <div id="r1" class="result" style="display:none"></div>
+</div>
+
+<!-- Test 2: CORS -->
+<div class="test">
+  <h3>Test 2 — CORS Check (can browser talk to backend?)</h3>
+  <button onclick="testCors()">Run Test</button>
+  <div id="r2" class="result" style="display:none"></div>
+</div>
+
+<!-- Test 3: Send OTP -->
+<div class="test">
+  <h3>Test 3 — Send OTP Email</h3>
+  <label>Email address to test:</label>
+  <input type="email" id="test-email" placeholder="enter your email" value="">
+  <button onclick="testSendOTP()">Send OTP</button>
+  <div id="r3" class="result" style="display:none"></div>
+</div>
+
+<!-- Test 4: Verify OTP -->
+<div class="test">
+  <h3>Test 4 — Verify OTP (enter code from terminal)</h3>
+  <label>Email:</label>
+  <input type="email" id="verify-email" placeholder="same email as above">
+  <label>OTP Code (from backend terminal or dev banner):</label>
+  <input type="text" id="verify-otp" placeholder="6 digit code" maxlength="6">
+  <button onclick="testVerifyOTP()">Verify OTP</button>
+  <div id="r4" class="result" style="display:none"></div>
+</div>
+
+<!-- Test 5: Register -->
+<div class="test">
+  <h3>Test 5 — Full Registration (uses verify token from Test 4)</h3>
+  <button onclick="testRegister()">Register Test User</button>
+  <div id="r5" class="result" style="display:none"></div>
+</div>
+
+<!-- Test 6: Categories -->
+<div class="test">
+  <h3>Test 6 — Categories (checks DB connection)</h3>
+  <button onclick="testCategories()">Load Categories</button>
+  <div id="r6" class="result" style="display:none"></div>
+</div>
+
+<script>
+const BASE = 'http://localhost:8000/api';
+let verifyToken = null;
+
+function show(id, msg, ok) {
+  const el = document.getElementById(id);
+  el.style.display = 'block';
+  el.className = 'result ' + (ok ? 'ok' : 'err');
+  el.textContent = msg;
+}
+
+async function testHealth() {
+  try {
+    const res  = await fetch('http://localhost:8000/health');
+    const data = await res.json();
+    show('r1', '✅ Backend is running!\n' + JSON.stringify(data, null, 2), true);
+  } catch(e) {
+    show('r1', '❌ Cannot reach backend!\nError: ' + e.message +
+      '\n\nFix: Make sure backend is running:\n  cd C:\\buildxchange\\backend\n  venv\\Scripts\\activate\n  python run.py', false);
+  }
+}
+
+async function testCors() {
+  try {
+    const res = await fetch(`${BASE}/categories`, {
+      headers: { 'Content-Type': 'application/json' }
+    });
+    if (res.ok) {
+      show('r2', '✅ CORS is working! Browser can talk to backend.', true);
+    } else {
+      show('r2', '❌ Backend returned error: ' + res.status, false);
+    }
+  } catch(e) {
+    show('r2', '❌ CORS blocked or backend not running.\nError: ' + e.message, false);
+  }
+}
+
+async function testSendOTP() {
+  const email = document.getElementById('test-email').value.trim();
+  if (!email) { alert('Enter an email address first'); return; }
+
+  document.getElementById('verify-email').value = email;
+
+  try {
+    const res  = await fetch(`${BASE}/auth/email-otp/send`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ email }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(JSON.stringify(data));
+
+    let msg = '✅ OTP sent!\n' + JSON.stringify(data, null, 2);
+    if (data.dev_otp) {
+      document.getElementById('verify-otp').value = data.dev_otp;
+      msg += '\n\n⬆️ Dev OTP automatically filled in Test 4 above.';
+    } else {
+      msg += '\n\nCheck your email or the backend terminal window for the code.';
+    }
+    show('r3', msg, true);
+  } catch(e) {
+    show('r3', '❌ Failed to send OTP\nError: ' + e.message, false);
+  }
+}
+
+async function testVerifyOTP() {
+  const email = document.getElementById('verify-email').value.trim();
+  const otp   = document.getElementById('verify-otp').value.trim();
+  if (!email || !otp) { alert('Enter email and OTP code'); return; }
+
+  try {
+    const res  = await fetch(`${BASE}/auth/email-otp/verify`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ email, otp }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
+
+    verifyToken = data.token;
+    show('r4', '✅ OTP verified!\nToken: ' + verifyToken.slice(0,40) + '...', true);
+  } catch(e) {
+    show('r4', '❌ OTP verification failed\nError: ' + e.message, false);
+  }
+}
+
+async function testRegister() {
+  if (!verifyToken) {
+    show('r5', '❌ Run Test 4 first to get a verify token', false);
+    return;
+  }
+
+  const email = document.getElementById('verify-email').value.trim() || 'test.diag@bxdemo.in';
+
+  const payload = {
+    role:           'buyer',
+    name:           'Test User Diagnostic',
+    email:          email,
+    phone:          '9999999999',
+    password:       'Test@1234',
+    email_verified: true,
+    verify_token:   verifyToken,
+    lat:            18.5204,
+    lng:            73.8567,
+    city:           'Pune',
+    state:          'Maharashtra',
+    pincode:        '411001',
+  };
+
+  try {
+    const res  = await fetch(`${BASE}/auth/register`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
+
+    show('r5', '✅ Registration successful!\nUser: ' + data.user.name + '\nRole: ' + data.user.role, true);
+  } catch(e) {
+    show('r5', '❌ Registration failed\nError: ' + e.message +
+      '\n\nFull error details above. Share this with developer.', false);
+  }
+}
+
+async function testCategories() {
+  try {
+    const res  = await fetch(`${BASE}/categories`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(JSON.stringify(data));
+
+    const names = (data.data || []).map(c => c.icon + ' ' + c.name).join(', ');
+    show('r6', '✅ Database connected!\nCategories: ' + names, true);
+  } catch(e) {
+    show('r6', '❌ Database error\nError: ' + e.message, false);
+  }
+}
+
+// Auto-run health check
+window.onload = () => setTimeout(testHealth, 500);
+</script>
+</body>
+</html>
+

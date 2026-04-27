@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — BuildXchange</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+</head>
+<body>
+
+<div class="auth-page">
+  <div class="auth-card">
+
+    <div class="auth-logo">Build<span class="accent">X</span>change</div>
+    <p class="auth-subtitle">Welcome back — sign in to your account</p>
+
+    <!-- Error / success messages -->
+    <div id="msg" style="display:none;padding:10px 14px;border-radius:8px;
+                          font-size:13px;margin-bottom:16px"></div>
+
+    <form id="login-form" onsubmit="doLogin(event)">
+
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" id="f-email" class="form-control"
+          placeholder="Enter your email address" required autocomplete="email">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" id="f-password" class="form-control"
+          placeholder="Enter your password" required autocomplete="current-password">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full btn-lg"
+        id="login-btn">
+        Login
+      </button>
+
+    </form>
+
+    <div class="auth-divider"><hr><span>or</span><hr></div>
+
+    <!-- Demo accounts quick login -->
+    <div style="margin-bottom:16px">
+      <p class="text-xs text-muted" style="text-align:center;margin-bottom:10px">
+        Quick login with demo accounts
+      </p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="btn btn-outline btn-sm"
+          onclick="quickLogin('parth.suryawanshi@bxdemo.in')">
+          📦 Parth (Seller)
+        </button>
+        <button class="btn btn-outline btn-sm"
+          onclick="quickLogin('tanvi.ghorpade@bxdemo.in')">
+          📦 Tanvi (Seller)
+        </button>
+        <button class="btn btn-outline btn-sm"
+          onclick="quickLogin('om.mate@bxdemo.in')">
+          🛒 Om (Buyer)
+        </button>
+        <button class="btn btn-outline btn-sm"
+          onclick="quickLogin('prajakta.virkar@bxdemo.in')">
+          🏗️ Prajakta (Site)
+        </button>
+        <button class="btn btn-outline btn-sm"
+          onclick="quickLogin('arun.rathod@bxdemo.in')">
+          🚛 Arun (Transport)
+        </button>
+        <button class="btn btn-outline btn-sm"
+          onclick="quickLogin('meena.kulkarni@bxdemo.in')">
+          📦 Meena (Seller)
+        </button>
+      </div>
+      <p class="text-xs text-muted" style="text-align:center;margin-top:8px">
+        Demo password: <strong>Demo@1234</strong>
+      </p>
+    </div>
+
+    <p class="text-sm" style="text-align:center;color:var(--text-muted)">
+      Don't have an account?
+      <a href="register.html" class="auth-link">Register here</a>
+    </p>
+
+  </div>
+</div>
+
+<script src="../assets/js/utils.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/api.js"></script>
+<script>
+// Redirect if already logged in
+Auth.redirectIfLoggedIn();
+
+function showMsg(text, type) {
+  const el = document.getElementById('msg');
+  el.textContent  = text;
+  el.style.display = 'block';
+  el.style.background = type === 'error' ? '#FDF1EF' : '#EAF5EE';
+  el.style.color      = type === 'error' ? '#C0392B' : '#1E6B45';
+  el.style.border     = `1px solid ${type === 'error' ? '#F1BCBA' : '#A8D5BA'}`;
+}
+
+async function doLogin(e) {
+  e.preventDefault();
+
+  const email    = document.getElementById('f-email').value.trim();
+  const password = document.getElementById('f-password').value;
+  const btn      = document.getElementById('login-btn');
+
+  if (!email || !password) {
+    showMsg('Please enter your email and password.', 'error');
+    return;
+  }
+
+  btn.textContent = 'Logging in…';
+  btn.disabled    = true;
+
+  try {
+    const data = await API.auth.login(email, password);
+
+    // Save session
+    Auth.setSession(data.access_token, data.user);
+
+    showMsg('Login successful! Redirecting…', 'success');
+
+    // Go to the correct dashboard
+    setTimeout(() => Auth.goToDashboard(data.user.role), 800);
+
+  } catch(err) {
+    let msg = err.message;
+    if (msg.includes('cannot reach') || msg.includes('port 8000')) {
+      msg = 'Cannot connect to server. Make sure the backend is running.';
+    } else if (msg.includes('No account')) {
+      msg = 'No account found with this email. Please register first.';
+    } else if (msg.includes('Incorrect password')) {
+      msg = 'Incorrect password. Try again.';
+    }
+    showMsg(msg, 'error');
+    btn.textContent = 'Login';
+    btn.disabled    = false;
+  }
+}
+
+// Quick login for demo accounts
+function quickLogin(email) {
+  document.getElementById('f-email').value    = email;
+  document.getElementById('f-password').value = 'Demo@1234';
+  document.getElementById('login-form').dispatchEvent(new Event('submit'));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register — BuildXchange</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+</head>
+<body>
+
+<!-- Shared components injected here -->
+<div id="ap-component"></div>
+<div id="otp-component"></div>
+
+<div class="register-page">
+
+  <!-- ── Brand Panel ── -->
+  <aside class="register-brand">
+    <div class="brand-logo">Build<span class="accent">X</span>change</div>
+    <p class="brand-tagline">India's circular economy for construction materials</p>
+
+    <div class="brand-feature">
+      <div class="icon">🏗️</div>
+      <div>
+        <h4>Sell Surplus Materials</h4>
+        <p>List leftover materials and earn money instead of letting them go to waste.</p>
+      </div>
+    </div>
+    <div class="brand-feature">
+      <div class="icon">💰</div>
+      <div>
+        <h4>Buy at Lower Cost</h4>
+        <p>Access surplus materials at 15–40% below market price on every order.</p>
+      </div>
+    </div>
+    <div class="brand-feature">
+      <div class="icon">🌱</div>
+      <div>
+        <h4>Reduce Construction Waste</h4>
+        <p>Every reused material keeps tonnes of waste out of landfills.</p>
+      </div>
+    </div>
+
+    <p class="text-xs" style="color:rgba(255,255,255,0.3);margin-top:auto;padding-top:var(--space-8)">
+      Already have an account?
+      <a href="login.html" style="color:#F97D3C">Login here</a>
+    </p>
+  </aside>
+
+  <!-- ── Form Area ── -->
+  <main class="register-form-area">
+    <div style="max-width:520px;margin:0 auto">
+
+      <h2>Create your account</h2>
+      <p class="subtitle">Choose your role to get started</p>
+
+      <!-- Step indicator -->
+      <div class="steps" id="reg-steps">
+        <div class="step active" data-step="1">
+          <div class="step-dot">1</div>
+          <div class="step-label">Your Info</div>
+        </div>
+        <div class="step" data-step="2">
+          <div class="step-dot">2</div>
+          <div class="step-label">Details</div>
+        </div>
+        <div class="step" data-step="3">
+          <div class="step-dot">3</div>
+          <div class="step-label">Verify Email</div>
+        </div>
+      </div>
+
+      <!-- ── STEP 1: Role + Basic Info ── -->
+      <div id="reg-step-1">
+
+        <!-- Role selector -->
+        <div class="role-tabs">
+          <div class="role-tab active" data-role="buyer" onclick="selectRole('buyer', this)">
+            <div class="role-icon">🛒</div>
+            <div class="role-label">Buyer</div>
+            <div class="role-desc">Purchase materials</div>
+          </div>
+          <div class="role-tab" data-role="seller" onclick="selectRole('seller', this)">
+            <div class="role-icon">📦</div>
+            <div class="role-label">Seller</div>
+            <div class="role-desc">Sell new stock</div>
+          </div>
+          <div class="role-tab" data-role="surplus_seller" onclick="selectRole('surplus_seller', this)">
+            <div class="role-icon">🏗️</div>
+            <div class="role-label">Site Manager</div>
+            <div class="role-desc">Sell surplus</div>
+          </div>
+          <div class="role-tab" data-role="transporter" onclick="selectRole('transporter', this)">
+            <div class="role-icon">🚛</div>
+            <div class="role-label">Transporter</div>
+            <div class="role-desc">Deliver materials</div>
+          </div>
+        </div>
+
+        <!-- Basic fields -->
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Full Name <span class="required">*</span></label>
+            <input type="text" id="f-name" class="form-control" placeholder="Rahul Sharma" autocomplete="name">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone Number <span class="required">*</span></label>
+            <input type="tel" id="f-phone" class="form-control" placeholder="+91 98765 43210" autocomplete="tel">
+          </div>
+        </div>
+
+        <div class="form-group" style="position:relative">
+          <label class="form-label">Email Address <span class="required">*</span></label>
+          <input type="email" id="f-email" class="form-control" placeholder="you@example.com" autocomplete="email">
+          <span id="email-verified-badge" class="badge badge-active" style="display:none;position:absolute;right:10px;bottom:9px">✅ Verified</span>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Password <span class="required">*</span></label>
+            <input type="password" id="f-password" class="form-control" placeholder="Min 8 characters" autocomplete="new-password">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Confirm Password <span class="required">*</span></label>
+            <input type="password" id="f-confirm" class="form-control" placeholder="Repeat password" autocomplete="new-password">
+          </div>
+        </div>
+
+        <!-- Password strength -->
+        <div id="pwd-strength" style="display:none;margin-top:-10px;margin-bottom:var(--space-4)">
+          <div class="pwd-strength-bars">
+            <div class="pwd-bar"></div>
+            <div class="pwd-bar"></div>
+            <div class="pwd-bar"></div>
+            <div class="pwd-bar"></div>
+          </div>
+          <span class="pwd-strength-label" id="pwd-strength-label"></span>
+        </div>
+
+        <button class="btn btn-primary btn-full btn-lg" onclick="goStep2()">
+          Continue →
+        </button>
+
+        <p class="text-sm" style="text-align:center;color:var(--text-muted);margin-top:var(--space-4)">
+          Already registered?
+          <a href="login.html" class="auth-link">Login</a>
+        </p>
+      </div>
+
+      <!-- ── STEP 2: Role-specific Details ── -->
+      <div id="reg-step-2" style="display:none">
+        <div id="role-fields-area">
+          <!-- Filled dynamically by register.js -->
+        </div>
+
+        <div class="flex gap-3" style="margin-top:var(--space-4)">
+          <button class="btn btn-outline" onclick="backToStep1()">← Back</button>
+          <button class="btn btn-primary btn-lg" id="btn-send-otp" style="flex:1" onclick="goStep3()">
+            Send Verification Email →
+          </button>
+        </div>
+      </div>
+
+      <!-- ── STEP 3: Waiting for OTP ── -->
+      <div id="reg-step-3" style="display:none;text-align:center;padding:var(--space-8) 0">
+        <div style="font-size:48px;margin-bottom:var(--space-4)">✉️</div>
+        <h3 style="margin-bottom:5px">Check your email</h3>
+        <p style="margin-bottom:var(--space-5)">
+          A verification code was sent to<br>
+          <strong id="step3-email" class="text-brand">—</strong>
+        </p>
+        <p class="text-sm text-muted">Complete the verification in the popup that appeared.</p>
+        <button class="btn btn-outline btn-sm" style="margin-top:var(--space-5)" onclick="backToStep1()">
+          ← Start over
+        </button>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- Scripts -->
+<script src="../assets/js/utils.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/register.js"></script>
+
+<!-- Google Maps — replace YOUR_KEY -->
+<script>
+  function onMapsReady() {
+    Promise.all([
+      loadComponent('#ap-component',  '../components/address-picker.html'),
+      loadComponent('#otp-component', '../components/email-otp.html'),
+    ]);
+  }
+</script>
+<script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyC7A04ogcRl3gUgxoq4LRlMn0AlO0Cm5DE&libraries=places&callback=onMapsReady" async defer></script>
+</body>
+</html>
+
+
+

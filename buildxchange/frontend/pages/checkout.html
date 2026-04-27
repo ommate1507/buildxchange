@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout — BuildXchange</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+</head>
+
+<body>
+  <div id="ap-component"></div>
+  <div id="navbar-wrap"></div>
+
+  <main>
+    <div class="container" style="padding-top:28px;padding-bottom:48px;max-width:900px">
+      <h2 style="margin-bottom:24px">Checkout</h2>
+
+      <!-- Step Indicator -->
+      <div class="steps" id="steps">
+        <div class="step active" data-step="1">
+          <div class="step-dot">1</div>
+          <div class="step-label">Delivery Site</div>
+        </div>
+        <div class="step" data-step="2">
+          <div class="step-dot">2</div>
+          <div class="step-label">Review Order</div>
+        </div>
+        <div class="step" data-step="3">
+          <div class="step-dot">3</div>
+          <div class="step-label">Payment</div>
+        </div>
+      </div>
+
+      <div class="checkout-layout">
+        <div class="checkout-main">
+
+          <!-- Step 1: Select Site -->
+          <div id="step-1">
+            <div class="card card-padded">
+              <h3 style="margin-bottom:16px;font-size:15px">Select Delivery Site</h3>
+
+              <div id="sites-list">
+                <div style="color:var(--ink-3);font-size:13px;padding:12px 0">Loading your sites…</div>
+              </div>
+
+              <div style="margin-top:16px;padding-top:16px;border-top:0.5px solid var(--border)">
+                <button class="btn btn-outline btn-sm" onclick="showAddSite()">+ Add New Site</button>
+              </div>
+
+              <div id="add-site-form" class="hidden"
+                style="margin-top:16px;padding-top:16px;border-top:0.5px solid var(--border)">
+                <h4 style="margin-bottom:12px;font-size:13px">Add Construction Site</h4>
+                <div class="form-group">
+                  <label class="form-label">Site Name</label>
+                  <input type="text" id="new-site-name" class="form-control" placeholder="My Project Site">
+                </div>
+                <!-- Google Maps address picker -->
+                <div id="checkout-addr-picker"></div>
+                <input type="hidden" id="new-site-address">
+                <input type="hidden" id="new-site-lat">
+                <input type="hidden" id="new-site-lng">
+                <button class="btn btn-primary btn-sm" onclick="saveNewSite()" style="margin-top:8px">Save Site</button>
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-lg" style="margin-top:16px;width:100%" onclick="goStep(2)">Continue
+              →</button>
+          </div>
+
+          <!-- Step 2: Review Order -->
+          <div id="step-2" class="hidden">
+            <div class="card card-padded">
+              <h3 style="margin-bottom:16px;font-size:15px">Order Items</h3>
+              <div id="review-cart-items"></div>
+            </div>
+
+            <div class="card card-padded" style="margin-top:14px">
+              <h3 style="margin-bottom:14px;font-size:15px">Delivery Details</h3>
+              <div id="delivery-detail" style="font-size:13px;color:var(--ink-2)">
+                <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:12px">
+                  <span style="font-size:18px">📍</span>
+                  <div>
+                    <div style="font-weight:500;color:var(--ink)" id="selected-site-name">—</div>
+                    <div style="color:var(--ink-3)" id="selected-site-address">—</div>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label">Delivery Instructions (optional)</label>
+                <textarea class="form-control" id="delivery-instructions" rows="2"
+                  placeholder="Gate is on the left side, contact watchman"></textarea>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:10px;margin-top:16px">
+              <button class="btn btn-outline" onclick="goStep(1)">← Back</button>
+              <button class="btn btn-primary" style="flex:1" onclick="goStep(3)">Proceed to Payment →</button>
+            </div>
+          </div>
+
+          <!-- Step 3: Payment -->
+          <div id="step-3" class="hidden">
+            <div class="card card-padded">
+              <h3 style="margin-bottom:16px;font-size:15px">Payment Method</h3>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <label class="check-item"
+                  style="padding:12px;border:0.5px solid var(--border);border-radius:var(--r-md);cursor:pointer"
+                  id="pay-upi-label">
+                  <input type="radio" name="payment" value="upi" checked onchange="selectPayment('upi')">
+                  <span style="margin-left:4px">📱 UPI (Google Pay, PhonePe, Paytm)</span>
+                </label>
+                <label class="check-item"
+                  style="padding:12px;border:0.5px solid var(--border);border-radius:var(--r-md);cursor:pointer">
+                  <input type="radio" name="payment" value="card" onchange="selectPayment('card')">
+                  <span style="margin-left:4px">💳 Debit / Credit Card</span>
+                </label>
+                <label class="check-item"
+                  style="padding:12px;border:0.5px solid var(--border);border-radius:var(--r-md);cursor:pointer">
+                  <input type="radio" name="payment" value="netbanking" onchange="selectPayment('netbanking')">
+                  <span style="margin-left:4px">🏦 Net Banking</span>
+                </label>
+                <label class="check-item"
+                  style="padding:12px;border:0.5px solid var(--border);border-radius:var(--r-md);cursor:pointer">
+                  <input type="radio" name="payment" value="cod" onchange="selectPayment('cod')">
+                  <span style="margin-left:4px">💵 Cash on Delivery</span>
+                </label>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:16px">
+              <button class="btn btn-outline" onclick="goStep(2)">← Back</button>
+              <button class="btn btn-primary btn-lg" style="flex:1" id="pay-btn" onclick="handlePayment()">Pay
+                ₹0</button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Order Summary Sidebar -->
+        <div class="checkout-summary">
+          <div class="summary-card">
+            <div class="summary-header">Order Summary</div>
+            <div class="summary-body">
+              <div class="summary-row"><span>Items (<span id="s-count">0</span>)</span><span id="s-subtotal">₹0</span>
+              </div>
+              <div class="summary-row"><span>Delivery</span><span id="s-delivery">₹0</span></div>
+              <div class="summary-row"><span>GST (18%)</span><span id="s-gst">₹0</span></div>
+              <div class="summary-row total"><span>Total</span><span id="s-total">₹0</span></div>
+            </div>
+            <div class="summary-footer">
+              <div style="font-size:11px;color:var(--ink-3)">🔒 Secured by Cashfree · GST invoice included</div>
+            </div>
+          </div>
+
+          <div class="card card-padded" style="margin-top:12px;font-size:12px;color:var(--ink-3)">
+            <div style="display:flex;gap:8px;margin-bottom:8px">✅ <span>100% verified sellers</span></div>
+            <div style="display:flex;gap:8px;margin-bottom:8px">📦 <span>GST invoice for every order</span></div>
+            <div style="display:flex;gap:8px">🔄 <span>Easy returns within 7 days</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- QR Payment Modal -->
+    <div id="qr-modal" class="hidden"
+      style="position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px">
+      <div class="card"
+        style="width:100%;max-width:400px;text-align:center;padding:32px;background:#fff;border-radius:24px;box-shadow:0 20px 50px rgba(0,0,0,0.3)">
+        <h3 style="margin-bottom:8px;font-size:18px">Scan QR to Pay</h3>
+        <p style="font-size:13px;color:var(--ink-3);margin-bottom:24px">Scan using GPay, PhonePe, or any UPI app</p>
+
+        <div style="background:#f9f9f9;padding:20px;border-radius:16px;margin-bottom:24px;display:inline-block">
+          <img id="qr-img" src="" alt="Payment QR" style="width:200px;height:200px;display:block">
+        </div>
+
+        <div style="font-size:20px;font-weight:700;color:var(--ink);margin-bottom:8px" id="qr-amount">₹0</div>
+        <div style="font-size:12px;color:var(--ink-3);margin-bottom:24px">Order ID: <span id="qr-order-id">...</span>
+        </div>
+
+        <button class="btn btn-primary btn-lg" style="width:100%" onclick="confirmPayment()">Payment Successful</button>
+        <button class="btn btn-link btn-sm" style="margin-top:16px;color:var(--ink-3)" onclick="hideQR()">Cancel
+          Payment</button>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-wrap"></div>
+
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/cart.js"></script>
+  <script>
+    Auth.requireAuth();
+
+    let currentStep = 1;
+    let selectedSiteId = null;
+    let deliveryCost = 0;
+
+    function goStep(step) {
+      if (step === 2 && !selectedSiteId) {
+        Toast.show('Please select a delivery site', 'error');
+        return;
+      }
+      currentStep = step;
+      [1, 2, 3].forEach(s => {
+        document.getElementById(`step-${s}`).classList.toggle('hidden', s !== step);
+        const stepEl = document.querySelector(`.step[data-step="${s}"]`);
+        stepEl.classList.toggle('active', s === step);
+        stepEl.classList.toggle('done', s < step);
+      });
+      if (step === 2) renderReviewCart();
+      if (step === 3) updatePayBtn();
+    }
+
+    function updateSummary() {
+      const items = Cart.getItems();
+      const subtotal = Cart.getSubtotal();
+      const gst = Math.round(subtotal * 0.18);
+      const total = subtotal + deliveryCost + gst;
+      document.getElementById('s-count').textContent = items.length;
+      document.getElementById('s-subtotal').textContent = Fmt.currency(subtotal);
+      document.getElementById('s-delivery').textContent = Fmt.currency(deliveryCost);
+      document.getElementById('s-gst').textContent = Fmt.currency(gst);
+      document.getElementById('s-total').textContent = Fmt.currency(total);
+    }
+
+    function updatePayBtn() {
+      const subtotal = Cart.getSubtotal();
+      const gst = Math.round(subtotal * 0.18);
+      const total = subtotal + deliveryCost + gst;
+      document.getElementById('pay-btn').textContent = `Pay ${Fmt.currency(total)}`;
+    }
+
+    async function loadSites() {
+      try {
+        const res = await API.sites.getMine();
+        const sites = res.data || [];
+        const container = document.getElementById('sites-list');
+        if (!sites.length) {
+          container.innerHTML = `<p style="color:var(--ink-3);font-size:13px">No sites yet. Add one below.</p>`;
+          return;
+        }
+        container.innerHTML = sites.map(site => `
+        <label style="display:flex;align-items:flex-start;gap:12px;padding:12px;border:0.5px solid var(--border);border-radius:var(--r-md);cursor:pointer;margin-bottom:8px;transition:var(--transition)" id="site-label-${site.id}">
+          <input type="radio" name="site" value="${site.id}" style="margin-top:3px;accent-color:var(--orange)" onchange="selectSite('${site.id}', '${site.name}', '${site.address}')">
+          <div>
+            <div style="font-size:13px;font-weight:500;color:var(--ink)">${site.name}</div>
+            <div style="font-size:12px;color:var(--ink-3)">${site.address}</div>
+          </div>
+        </label>`).join('');
+      } catch (e) {
+        document.getElementById('sites-list').innerHTML = '<p style="color:var(--ink-3);font-size:13px">Could not load sites.</p>';
+      }
+    }
+
+    function selectSite(id, name, address) {
+      selectedSiteId = id;
+      document.getElementById('selected-site-name').textContent = name;
+      document.getElementById('selected-site-address').textContent = address;
+      // Estimate delivery cost
+      deliveryCost = Math.round(200 + Math.random() * 400);
+      updateSummary();
+    }
+
+    function showAddSite() {
+      document.getElementById('add-site-form').classList.toggle('hidden');
+    }
+
+    async function saveNewSite() {
+      const name = document.getElementById('new-site-name').value.trim();
+      let address = document.getElementById('new-site-address').value;
+      const lat = document.getElementById('new-site-lat').value;
+      const lng = document.getElementById('new-site-lng').value;
+
+      // If no address is in the hidden field, check if there's text in the search input
+      const searchInput = document.getElementById('checkout-addr-picker-inp');
+      const searchVal = searchInput ? searchInput.value.trim() : '';
+
+      if (!name) {
+        Toast.show('Please enter a site name', 'error');
+        return;
+      }
+
+      if (!address && !searchVal) {
+        Toast.show('Please enter or select a site location', 'error');
+        return;
+      }
+
+      const btn = event.target;
+      btn.classList.add('loading');
+      btn.disabled = true;
+
+      try {
+        // If we have text but no lat/lng, try to geocode it first
+        if (!address || !lat || !lng) {
+          try {
+            const res = await Maps.geocode(searchVal + ', India');
+            address = res.formatted;
+            document.getElementById('new-site-address').value = res.formatted;
+            document.getElementById('new-site-lat').value = res.lat;
+            document.getElementById('new-site-lng').value = res.lng;
+          } catch (e) {
+            Toast.show('Could not find that location. Please be more specific or click on the map.', 'error');
+            btn.classList.remove('loading'); btn.disabled = false;
+            return;
+          }
+        }
+
+        const res = await API.sites.create({
+          name,
+          address,
+          lat: document.getElementById('new-site-lat').value,
+          lng: document.getElementById('new-site-lng').value
+        });
+        const newSite = res.data || res;
+
+        Toast.show('Site added!', 'success');
+        document.getElementById('add-site-form').classList.add('hidden');
+        document.getElementById('new-site-name').value = '';
+        if (typeof AddressPicker !== 'undefined') AddressPicker.reset('checkout-addr-picker');
+
+        await loadSites();
+
+        // Auto-select the new site and proceed
+        if (newSite && newSite.id) {
+          selectSite(newSite.id, name, address);
+          // Find the radio button and check it visually
+          setTimeout(() => {
+            const radio = document.querySelector(`input[name="site"][value="${newSite.id}"]`);
+            if (radio) radio.checked = true;
+            goStep(2);
+          }, 100);
+        }
+      } catch (e) {
+        Toast.show(e.message || 'Could not save site', 'error');
+      } finally {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+      }
+    }
+
+    function renderReviewCart() {
+      const container = document.getElementById('review-cart-items');
+      const items = Cart.getItems();
+      container.innerHTML = items.map(item => `
+      <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:0.5px solid var(--border)">
+        <div style="font-size:24px;width:36px;text-align:center">${item.image_url ? `<img src="${item.image_url}" style="width:36px;height:36px;border-radius:6px;object-fit:cover">` : '📦'}</div>
+        <div style="flex:1">
+          <div style="font-size:13px;font-weight:500;color:var(--ink)">${item.name}</div>
+          <div style="font-size:11px;color:var(--ink-3)">${item.qty} ${item.unit} × ${Fmt.currency(item.price)}</div>
+        </div>
+        <div style="font-family:var(--font-display);font-weight:600;color:var(--orange)">${Fmt.currency(item.price * item.qty)}</div>
+      </div>`).join('') + `<div style="padding-top:10px;font-size:12px;color:var(--ink-3)">
+        <a href="/pages/cart.html" style="color:var(--orange)">Edit cart</a>
+      </div>`;
+    }
+
+    let activeOrderId = null;
+
+    function selectPayment(method) { }
+
+    function hideQR() {
+      document.getElementById('qr-modal').classList.add('hidden');
+      const btn = document.getElementById('pay-btn');
+      btn.classList.remove('loading');
+      btn.disabled = false;
+    }
+
+    async function handlePayment() {
+      const btn = document.getElementById('pay-btn');
+      btn.classList.add('loading');
+      btn.disabled = true;
+
+      try {
+        const items = Cart.getItems();
+        if (!items.length) { Toast.show('Cart is empty', 'error'); return; }
+
+        // 1. Create order on backend
+        const orderRes = await API.orders.create({
+          site_id: selectedSiteId,
+          items: items.map(i => ({ listing_id: i.listing_id, quantity: i.qty })),
+          delivery_cost: deliveryCost,
+          delivery_instructions: document.getElementById('delivery-instructions').value,
+        });
+        const order = orderRes.data || orderRes;
+        activeOrderId = order.id;
+
+        // 2. Generate QR Code (UPI Payment)
+        const subtotal = Cart.getSubtotal();
+        const gst = Math.round(subtotal * 0.18);
+        const total = subtotal + deliveryCost + gst;
+
+        const upiId = "buildxchange@upi"; // Demo UPI ID
+        const upiUrl = `upi://pay?pa=${upiId}&pn=BuildXchange&am=${total}&cu=INR&tn=Order_${order.id.slice(0, 8)}`;
+        const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(upiUrl)}`;
+
+        document.getElementById('qr-img').src = qrApiUrl;
+        document.getElementById('qr-amount').textContent = Fmt.currency(total);
+        document.getElementById('qr-order-id').textContent = order.id.slice(0, 8).toUpperCase();
+
+        // 3. Show QR Modal
+        document.getElementById('qr-modal').classList.remove('hidden');
+
+      } catch (e) {
+        console.error('[Checkout] Payment error:', e);
+        Toast.show(e.message || 'Payment failed. Please try again.', 'error');
+        btn.classList.remove('loading');
+        btn.disabled = false;
+      }
+    }
+
+    async function confirmPayment() {
+      if (!activeOrderId) return;
+
+      const btn = event.currentTarget || event.target;
+      const oldText = btn.textContent;
+      btn.textContent = "Verifying...";
+      btn.disabled = true;
+
+      try {
+        // Simulate backend verification
+        await new Promise(r => setTimeout(r, 1200));
+
+        Cart.clear();
+        Toast.show('Payment confirmed! Redirecting to bill...', 'success');
+
+        // Redirect to BILL page
+        setTimeout(() => {
+          window.location.href = `bill.html?id=${activeOrderId}`;
+        }, 1000);
+      } catch (e) {
+        Toast.show('Could not verify payment. Please try again.', 'error');
+        btn.textContent = oldText;
+        btn.disabled = false;
+      }
+    }
+
+    loadComponent('#navbar-wrap', '../components/navbar.html');
+    loadComponent('#footer-wrap', '../components/footer.html');
+    loadSites();
+    updateSummary();
+
+    // Init address picker component + attach field
+    function onMapsReady() {
+      // Init address picker when add-site form is opened
+      window._checkoutPickerInited = false;
+    }
+  </script>
+
+  <style>
+    .ap-wrap {
+      width: 100%;
+      margin-bottom: 12px
+    }
+
+    .ap-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-2);
+      margin-bottom: 6px
+    }
+
+    .ap-search-row {
+      position: relative;
+      margin-bottom: 8px
+    }
+
+    .ap-search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: var(--ink-3)
+    }
+
+    .ap-input {
+      width: 100%;
+      padding: 10px 14px 10px 38px;
+      border: 0.5px solid var(--border-md);
+      border-radius: var(--r-md);
+      font-size: 13px;
+      font-family: var(--font-body);
+      color: var(--ink);
+      background: var(--card);
+      outline: none;
+      transition: var(--transition);
+      box-sizing: border-box
+    }
+
+    .ap-input:focus {
+      border-color: var(--orange);
+      box-shadow: 0 0 0 3px rgba(232, 83, 10, .08)
+    }
+
+    .ap-input::placeholder {
+      color: var(--ink-4)
+    }
+
+    .ap-map {
+      width: 100%;
+      height: 180px;
+      border-radius: var(--r-lg);
+      border: 0.5px solid var(--border);
+      overflow: hidden;
+      background: var(--surface-2)
+    }
+
+    .ap-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--ink-3);
+      font-size: 13px
+    }
+
+    .ap-chip {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 8px;
+      padding: 10px 12px;
+      background: var(--green-lt);
+      border: 0.5px solid rgba(26, 102, 65, .25);
+      border-radius: var(--r-md);
+      font-size: 12px;
+      color: var(--green-dk)
+    }
+
+    .ap-chip-text {
+      flex: 1;
+      line-height: 1.5
+    }
+
+    .ap-change {
+      font-size: 11px;
+      color: var(--orange);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: none;
+      border: none;
+      padding: 0;
+      font-family: var(--font-body)
+    }
+
+    .ap-hint {
+      font-size: 11px;
+      color: var(--ink-3);
+      margin-top: 4px
+    }
+  </style>
+  <script>
+    // Robust Address Picker for Checkout
+    const AddressPicker = (() => {
+      let _maps = {}, _markers = {}, _results = {};
+
+      function init(id, opts = {}) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const { onSelect = () => { }, defaultLat = 18.5204, defaultLng = 73.8567 } = opts;
+
+        el.innerHTML = `
+      <div class="ap-search-row">
+        <span class="ap-search-icon">🔍</span>
+        <input class="ap-input" id="${id}-inp" type="text" placeholder="Search site address..." autocomplete="off">
+      </div>
+      <div class="ap-map" id="${id}-map" style="height:200px; margin-bottom:10px; border-radius:8px;"></div>
+      <div id="${id}-status" style="font-size:11px; color:var(--ink-3); margin-bottom:10px;">Drag pin to set exact location</div>
+    `;
+
+        const map = new google.maps.Map(document.getElementById(`${id}-map`), {
+          zoom: 15, center: { lat: defaultLat, lng: defaultLng },
+          mapTypeControl: false, streetViewControl: false, fullscreenControl: false
+        });
+
+        const marker = new google.maps.Marker({
+          position: { lat: defaultLat, lng: defaultLng },
+          map, draggable: true,
+          icon: { url: 'https://maps.google.com/mapfiles/ms/icons/orange-dot.png' }
+        });
+
+        _maps[id] = map;
+        _markers[id] = marker;
+
+        const update = async (lat, lng, addr = null) => {
+          try {
+            if (!addr) {
+              const geocoder = new google.maps.Geocoder();
+              const res = await geocoder.geocode({ location: { lat, lng } });
+              if (res.status === 'OK') {
+                addr = res.results[0]?.formatted_address;
+              }
+            }
+          } catch (e) {
+            console.warn('Geocoding denied or failed:', e);
+          }
+
+          // Failsafe: if no address name, use coordinates
+          if (!addr) addr = `Location at ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+          _results[id] = { address: addr, lat, lng };
+          const statusEl = document.getElementById(`${id}-status`);
+          if (statusEl) statusEl.innerHTML = `📍 <b>Selected:</b> ${addr}`;
+          onSelect(_results[id]);
+        };
+
+        marker.addListener('dragend', e => update(e.latLng.lat(), e.latLng.lng()));
+        map.addListener('click', e => {
+          marker.setPosition(e.latLng);
+          update(e.latLng.lat(), e.latLng.lng());
+        });
+
+        const ac = new google.maps.places.Autocomplete(document.getElementById(`${id}-inp`), {
+          componentRestrictions: { country: 'in' },
+          fields: ['geometry', 'formatted_address']
+        });
+
+        ac.addListener('place_changed', () => {
+          const p = ac.getPlace();
+          if (!p.geometry) return;
+          map.setCenter(p.geometry.location);
+          marker.setPosition(p.geometry.location);
+          update(p.geometry.location.lat(), p.geometry.location.lng(), p.formatted_address);
+        });
+      }
+
+      return { init, getResult: (id) => _results[id] };
+    })();
+
+    window.initMap = () => AddressPicker.markReady?.();
+
+    window.showAddSite = function () {
+      document.getElementById('add-site-form').classList.toggle('hidden');
+      if (!window._checkoutPickerInited) {
+        window._checkoutPickerInited = true;
+        AddressPicker.init('checkout-addr-picker', {
+          onSelect: r => {
+            document.getElementById('new-site-address').value = r.address;
+            document.getElementById('new-site-lat').value = r.lat;
+            document.getElementById('new-site-lng').value = r.lng;
+          }
+        });
+      }
+    };
+
+    async function saveNewSite() {
+      const name = document.getElementById('new-site-name').value.trim();
+      if (!name) return Toast.show('Please enter a site name', 'error');
+
+      const btn = event.currentTarget || event.target;
+      btn.classList.add('loading');
+      btn.disabled = true;
+
+      try {
+        let address = document.getElementById('new-site-address').value;
+        let lat = document.getElementById('new-site-lat').value;
+        let lng = document.getElementById('new-site-lng').value;
+
+        // If still empty, try to get from the picker's current state
+        if (!address || !lat) {
+          const res = AddressPicker.getResult('checkout-addr-picker');
+          if (res) {
+            address = res.address; lat = res.lat; lng = res.lng;
+          }
+        }
+
+        // Final fallback: try to geocode the search box text
+        if (!address) {
+          const searchVal = document.getElementById('checkout-addr-picker-inp').value;
+          if (searchVal) {
+            try {
+              const geo = await Maps.geocode(searchVal + ', India');
+              address = geo.formatted; lat = geo.lat; lng = geo.lng;
+            } catch (e) {
+              console.warn('Final geocode fallback failed:', e);
+              address = `Search Location: ${searchVal}`;
+              // Use default or current map center if needed
+              lat = lat || 18.5204; lng = lng || 73.8567;
+            }
+          }
+        }
+
+        if (!address) throw new Error('Please select a location on the map');
+
+        const res = await API.sites.create({ name, address, lat, lng });
+        const newSite = res.data || res;
+
+        Toast.show('Site added!', 'success');
+        document.getElementById('add-site-form').classList.add('hidden');
+        document.getElementById('new-site-name').value = '';
+        await loadSites();
+
+        if (newSite && newSite.id) {
+          selectSite(newSite.id, name, address);
+          setTimeout(() => {
+            const radio = document.querySelector(`input[name="site"][value="${newSite.id}"]`);
+            if (radio) radio.checked = true;
+            goStep(2);
+          }, 100);
+        }
+      } catch (e) {
+        Toast.show(e.message || 'Could not save site', 'error');
+      } finally {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+      }
+    }
+  </script>
+  <script
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyC7A04ogcRl3gUgxoq4LRlMn0AlO0Cm5DE&libraries=places&callback=initMap"
+    async defer></script>
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+</body>
+
+</html>

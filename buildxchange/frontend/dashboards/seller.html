@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seller Dashboard — BuildXchange</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+</head>
+<body>
+<div id="navbar-wrap"></div>
+
+<div class="app-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-user flex gap-2" style="padding:12px 14px 12px;border-bottom:1px solid var(--border);margin-bottom:6px">
+      <div class="sidebar-avatar" id="s-avatar">S</div>
+      <div>
+        <div class="sidebar-user-name" id="s-name">Loading…</div>
+        <div class="sidebar-user-role">Verified Seller</div>
+      </div>
+    </div>
+    <a class="sidebar-item active" onclick="showSection('overview',this)" href="#">
+      <span class="icon">📊</span>Dashboard
+    </a>
+    <a class="sidebar-item" onclick="showSection('add-product',this)" href="#">
+      <span class="icon">➕</span>Add Product
+    </a>
+    <a class="sidebar-item" onclick="showSection('products',this)" href="#">
+      <span class="icon">📦</span>My Products
+    </a>
+    <a class="sidebar-item" onclick="showSection('orders',this)" href="#">
+      <span class="icon">🛒</span>Orders
+      <span class="sidebar-badge" id="pending-badge" style="display:none">0</span>
+    </a>
+    <div class="sidebar-section-label">Reports</div>
+    <a class="sidebar-item" onclick="showSection('analytics',this)" href="#">
+      <span class="icon">📈</span>Analytics
+    </a>
+    <div class="sidebar-section-label">Account</div>
+    <a class="sidebar-item" onclick="showSection('profile',this)" href="#">
+      <span class="icon">👤</span>Profile
+    </a>
+    <a class="sidebar-item" onclick="Auth.logout()" href="#">
+      <span class="icon">🚪</span>Logout
+    </a>
+  </aside>
+
+  <main class="main-content">
+
+    <!-- Overview -->
+    <section id="section-overview">
+      <div class="page-header">
+        <div>
+          <h2>Dashboard</h2>
+          <p id="s-business">—</p>
+        </div>
+        <button class="btn btn-primary" onclick="showSection('add-product',null)">
+          + Add Product
+        </button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card card"><div class="label">Total Revenue</div><div class="value" id="stat-revenue">—</div><div class="change up" id="stat-revenue-sub">—</div></div>
+        <div class="stat-card card"><div class="label">Active Listings</div><div class="value" id="stat-listings">—</div><div class="change" id="stat-listings-sub">—</div></div>
+        <div class="stat-card card"><div class="label">Pending Orders</div><div class="value" id="stat-pending">—</div><div class="change down" id="stat-pending-sub">—</div></div>
+        <div class="stat-card card"><div class="label">Avg. Rating</div><div class="value" id="stat-rating">—</div><div class="change up">Seller rating</div></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+        <!-- Revenue chart -->
+        <div class="card card-body">
+          <div style="font-size:13px;font-weight:500;margin-bottom:14px">Monthly Revenue (₹)</div>
+          <div style="display:flex;align-items:flex-end;gap:5px;height:90px" id="rev-bars"></div>
+          <div style="display:flex;gap:5px;margin-top:5px" id="rev-labels"></div>
+        </div>
+        <!-- Recent orders -->
+        <div class="card card-body">
+          <div style="font-size:13px;font-weight:500;margin-bottom:14px">Recent Orders</div>
+          <div id="recent-orders-mini">
+            <div class="skeleton" style="height:40px;border-radius:6px;margin-bottom:8px"></div>
+            <div class="skeleton" style="height:40px;border-radius:6px;margin-bottom:8px"></div>
+            <div class="skeleton" style="height:40px;border-radius:6px"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Products quick view -->
+      <div class="tab-bar">
+        <div class="tab-item active" onclick="switchTab(this,'all')">All Products</div>
+        <div class="tab-item" onclick="switchTab(this,'low_stock')">Low Stock</div>
+      </div>
+      <div class="table-container card" id="quick-products-table">
+        <table>
+          <thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Sold</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="products-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Add Product -->
+    <section id="section-add-product" style="display:none">
+      <div class="page-header">
+        <div><h2>Add Product</h2><p>List a new material for sale</p></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 340px;gap:24px;align-items:start">
+        <div class="card card-body">
+          <form id="add-product-form" onsubmit="handleAddProduct(event)">
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">Product Name <span class="required">*</span></label>
+                <input type="text" name="name" class="form-control" placeholder="OPC 53 Grade Cement" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Category <span class="required">*</span></label>
+                <select name="category_id" class="form-control" id="product-category-select" required>
+                  <option value="">Loading categories…</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Brand</label>
+              <input type="text" name="brand" class="form-control" placeholder="UltraTech, JSW, Local…">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Description</label>
+              <textarea name="description" class="form-control" rows="3"
+                placeholder="Material grade, specifications, storage condition…"></textarea>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">Price (₹) <span class="required">*</span></label>
+                <input type="number" name="price" class="form-control"
+                  placeholder="310" required min="1" step="0.01"
+                  oninput="updatePriceSuggestion()">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Unit <span class="required">*</span></label>
+                <select name="unit" class="form-control" required>
+                  <option value="kg">Kilogram (kg)</option>
+                  <option value="quintal">Quintal</option>
+                  <option value="ton">Ton</option>
+                  <option value="bag">Bag</option>
+                  <option value="piece">Piece</option>
+                  <option value="meter">Meter</option>
+                  <option value="sqft">Sq. Ft.</option>
+                  <option value="liter">Liter</option>
+                </select>
+              </div>
+            </div>
+            <!-- AI price suggestion -->
+            <div id="price-suggestion" class="alert alert-info"
+              style="display:none;margin-bottom:14px;font-size:12px"></div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">Quantity Available <span class="required">*</span></label>
+                <input type="number" name="quantity" class="form-control"
+                  placeholder="100" required min="1">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Market Price (₹) <span class="text-muted">(for savings badge)</span></label>
+                <input type="number" name="market_price" class="form-control"
+                  placeholder="400" min="1" step="0.01">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Condition</label>
+              <div class="flex gap-4" style="margin-top:4px">
+                <label class="check-item">
+                  <input type="radio" name="condition" value="new" checked> New Stock
+                </label>
+                <label class="check-item">
+                  <input type="radio" name="condition" value="surplus"> Surplus / Leftover
+                </label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">GST Rate (%)</label>
+              <select name="gst_rate" class="form-control">
+                <option value="18">18% (Standard)</option>
+                <option value="12">12%</option>
+                <option value="5">5%</option>
+                <option value="0">0% (Exempt)</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full btn-lg"
+              id="add-product-btn">Publish Product</button>
+          </form>
+        </div>
+
+        <!-- Image upload -->
+        <div>
+          <div class="card card-body" style="margin-bottom:12px">
+            <div style="font-size:13px;font-weight:500;margin-bottom:10px">Product Photos</div>
+            <div class="upload-box" onclick="document.getElementById('img-input').click()">
+              <div class="upload-icon">📷</div>
+              <p>Click to upload photos</p>
+              <small>JPG, PNG, WebP — max 5MB each</small>
+            </div>
+            <input type="file" id="img-input" multiple accept="image/*"
+              style="display:none" onchange="handleImageSelect(this)">
+            <div id="image-previews"
+              style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+          </div>
+          <div class="card card-body">
+            <div style="font-size:12px;font-weight:500;color:var(--text-secondary);margin-bottom:6px">
+              Tips for better listings
+            </div>
+            <div class="text-xs text-muted" style="line-height:1.8">
+              ✅ Add 3+ clear photos<br>
+              ✅ Mention brand and grade<br>
+              ✅ Set market price for savings badge<br>
+              ✅ Keep quantity updated
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- My Products -->
+    <section id="section-products" style="display:none">
+      <div class="page-header">
+        <div><h2>My Products</h2><p id="products-count">—</p></div>
+        <button class="btn btn-primary"
+          onclick="showSection('add-product',null)">+ Add Product</button>
+      </div>
+      <div class="table-container card">
+        <table>
+          <thead>
+            <tr><th>Product</th><th>Price</th><th>Stock</th><th>Sold</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="all-products-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Orders -->
+    <section id="section-orders" style="display:none">
+      <div class="page-header"><div><h2>Orders</h2><p>Manage incoming orders</p></div></div>
+      <div class="tab-bar">
+        <div class="tab-item active" onclick="filterOrders('all',this)">All Orders</div>
+        <div class="tab-item" onclick="filterOrders('pending',this)">Pending</div>
+        <div class="tab-item" onclick="filterOrders('confirmed',this)">Confirmed</div>
+        <div class="tab-item" onclick="filterOrders('delivered',this)">Delivered</div>
+      </div>
+      <div class="table-container card">
+        <table>
+          <thead>
+            <tr><th>Order ID</th><th>Buyer</th><th>Items</th><th>Amount</th><th>Date</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="orders-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Analytics -->
+    <section id="section-analytics" style="display:none">
+      <div class="page-header"><div><h2>Analytics</h2><p>Sales performance</p></div></div>
+      <div class="stats-grid">
+        <div class="stat-card card"><div class="label">This Month</div><div class="value" id="ana-month">—</div><div class="change" id="ana-change">—</div></div>
+        <div class="stat-card card"><div class="label">Total Orders</div><div class="value" id="ana-orders">—</div><div class="change up">All time</div></div>
+        <div class="stat-card card"><div class="label">Pending Orders</div><div class="value" id="ana-pending">—</div></div>
+        <div class="stat-card card"><div class="label">Avg. Rating</div><div class="value" id="ana-rating">—</div></div>
+      </div>
+      <div class="card card-body" style="margin-top:16px">
+        <div style="font-size:13px;font-weight:500;margin-bottom:14px">Top Selling Products</div>
+        <div id="top-products"></div>
+      </div>
+    </section>
+
+    <!-- Profile -->
+    <section id="section-profile" style="display:none">
+      <div class="page-header"><div><h2>Profile Settings</h2></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div class="card card-body">
+          <h3 style="font-size:14px;margin-bottom:16px">Personal Info</h3>
+          <form onsubmit="handleSaveProfile(event)">
+            <div class="form-group"><label class="form-label">Full Name</label><input type="text" id="p-name" class="form-control"></div>
+            <div class="form-group"><label class="form-label">Email</label><input type="email" id="p-email" class="form-control" disabled></div>
+            <div class="form-group"><label class="form-label">Phone</label><input type="tel" id="p-phone" class="form-control"></div>
+            <div class="form-group"><label class="form-label">Business Name</label><input type="text" id="p-biz" class="form-control"></div>
+            <div class="form-group"><label class="form-label">GST Number</label><input type="text" id="p-gst" class="form-control"></div>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+          </form>
+        </div>
+        <div class="card card-body">
+          <h3 style="font-size:14px;margin-bottom:16px">Change Password</h3>
+          <form onsubmit="handleChangePassword(event)">
+            <div class="form-group"><label class="form-label">Current Password</label><input type="password" id="cp-current" class="form-control"></div>
+            <div class="form-group"><label class="form-label">New Password</label><input type="password" id="cp-new" class="form-control"></div>
+            <div class="form-group"><label class="form-label">Confirm New Password</label><input type="password" id="cp-confirm" class="form-control"></div>
+            <button type="submit" class="btn btn-outline">Update Password</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="../assets/js/utils.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/api.js"></script>
+<script>
+Auth.requireAuth(['seller']);
+const user = Auth.getUser();
+if (user) {
+  document.getElementById('s-name').textContent    = user.name || 'Seller';
+  document.getElementById('s-avatar').textContent  = (user.name || 'S')[0].toUpperCase();
+  document.getElementById('s-business').textContent = user.enterprise_name || 'My Store';
+}
+
+// ── Section switcher ─────────────────────────────────────────
+function showSection(name, el) {
+  document.querySelectorAll('section[id^="section-"]').forEach(s => s.style.display = 'none');
+  document.getElementById(`section-${name}`).style.display = '';
+  document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+  if (el) el.classList.add('active');
+  if (name === 'products')  loadAllProducts();
+  if (name === 'orders')    loadOrders('all');
+  if (name === 'analytics') loadAnalytics();
+  if (name === 'profile')   loadProfile();
+  if (name === 'add-product') loadCategoriesForForm();
+}
+
+function switchTab(el, filter) {
+  el.closest('.tab-bar').querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ── Dashboard load ───────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const [summaryRes, productsRes, ordersRes] = await Promise.all([
+      API.analytics.getSummary(),
+      API.listings.getMine(),
+      API.orders.getForSeller(),
+    ]);
+
+    const s = summaryRes.data || {};
+    document.getElementById('stat-revenue').textContent      = Fmt.currency(s.total_revenue || 0);
+    document.getElementById('stat-revenue-sub').textContent  = `↑ ${s.revenue_change_pct || 0}% this month`;
+    document.getElementById('stat-listings').textContent     = s.active_listings || 0;
+    document.getElementById('stat-listings-sub').textContent = 'Active listings';
+    document.getElementById('stat-pending').textContent      = s.pending_orders || 0;
+    document.getElementById('stat-pending-sub').textContent  = `${s.pending_orders || 0} need action`;
+    document.getElementById('stat-rating').textContent       = `${s.avg_rating || 0}★`;
+
+    if (s.pending_orders > 0) {
+      const b = document.getElementById('pending-badge');
+      b.style.display = 'inline-flex';
+      b.textContent   = s.pending_orders;
+    }
+
+    // Revenue chart
+    renderRevenueChart(s.monthly_revenue || []);
+
+    // Recent orders
+    renderRecentOrders((ordersRes.data || []).slice(0, 4));
+
+    // Products table
+    renderProductsTable(productsRes.data || [], 'products-tbody');
+
+  } catch(e) {
+    Toast.show('Could not load dashboard data', 'error');
+  }
+}
+
+function renderRevenueChart(months) {
+  if (!months.length) return;
+  const max    = Math.max(...months.map(m => m.amount), 1);
+  const bars   = document.getElementById('rev-bars');
+  const labels = document.getElementById('rev-labels');
+  bars.innerHTML   = months.map(m =>
+    `<div style="flex:1;background:var(--brand);border-radius:3px 3px 0 0;
+                height:${Math.max(4, Math.round((m.amount / max) * 88))}px;
+                opacity:0.85;cursor:pointer"
+          title="${m.month}: ${Fmt.currency(m.amount)}"></div>`
+  ).join('');
+  labels.innerHTML = months.map(m =>
+    `<div style="flex:1;font-size:9px;color:var(--text-muted);text-align:center">${m.month}</div>`
+  ).join('');
+}
+
+function renderRecentOrders(orders) {
+  const el = document.getElementById('recent-orders-mini');
+  if (!orders.length) {
+    el.innerHTML = '<p class="text-sm text-muted">No orders yet.</p>';
+    return;
+  }
+  el.innerHTML = orders.map(o => `
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;
+                border-bottom:1px solid var(--border)">
+      <div style="flex:1;min-width:0">
+        <div class="text-sm font-medium" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+          ${o.buyer_name || 'Buyer'}
+        </div>
+        <div class="text-xs text-muted">${Fmt.dateTime(o.created_at)}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="text-sm font-semibold" style="color:var(--green)">
+          ${Fmt.currency(o.total)}
+        </div>
+        <span class="badge badge-${o.status === 'delivered' ? 'active' : o.status === 'pending' ? 'pending' : 'info'}"
+          style="font-size:9px">${o.status}</span>
+      </div>
+    </div>`).join('');
+}
+
+function renderProductsTable(products, tbodyId) {
+  const tbody = document.getElementById(tbodyId);
+  if (!products.length) {
+    tbody.innerHTML = `
+      <tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text-muted)">
+        No products yet.
+        <a href="#" onclick="showSection('add-product',null)"
+           style="color:var(--brand)">Add your first product</a>
+      </td></tr>`;
+    return;
+  }
+  tbody.innerHTML = products.map(p => {
+    const lowStock   = p.quantity < 10;
+    const status     = !p.is_active ? 'sold' : lowStock ? 'pending' : 'active';
+    const statusText = !p.is_active ? 'Inactive' : lowStock ? 'Low Stock' : 'Active';
+    return `
+      <tr>
+        <td>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="width:36px;height:36px;border-radius:8px;
+                        background:var(--gray-100);display:flex;
+                        align-items:center;justify-content:center;font-size:16px">
+              ${p.image_urls && p.image_urls.length
+                ? `<img src="${p.image_urls[0]}"
+                       style="width:100%;height:100%;object-fit:cover;border-radius:8px">`
+                : (p.category_icon || '📦')}
+            </div>
+            <div>
+              <div class="text-sm font-medium">${p.name}</div>
+              <div class="text-xs text-muted">${p.category_name || ''}</div>
+            </div>
+          </div>
+        </td>
+        <td><strong>${Fmt.currency(p.price)}</strong>/${p.unit}</td>
+        <td style="color:${lowStock ? 'var(--danger)' : 'inherit'}">
+          ${Fmt.number(p.quantity)} ${p.unit}
+        </td>
+        <td>${Fmt.number(p.total_sold || 0)}</td>
+        <td><span class="badge badge-${status}">${statusText}</span></td>
+        <td style="display:flex;gap:6px">
+          <button class="btn btn-outline btn-sm"
+            onclick="editProduct('${p.id}')">Edit</button>
+          <button class="btn btn-ghost btn-sm"
+            onclick="toggleProduct('${p.id}', ${p.is_active})">
+            ${p.is_active ? 'Deactivate' : 'Activate'}
+          </button>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+// ── Load categories for add-product form ─────────────────────
+async function loadCategoriesForForm() {
+  const sel = document.getElementById('product-category-select');
+  try {
+    const res  = await API.categories.getAll();
+    const cats = res.data || [];
+    sel.innerHTML = `<option value="">Select category</option>` +
+      cats.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
+  } catch(e) {
+    sel.innerHTML = '<option value="">Could not load categories</option>';
+  }
+}
+
+// ── AI price suggestion ───────────────────────────────────────
+const debouncedPriceSuggestion = debounce(async () => {
+  const catSel = document.getElementById('product-category-select');
+  const condEl = document.querySelector('[name="condition"]:checked');
+  const slug   = catSel.options[catSel.selectedIndex]?.text
+    .toLowerCase().replace(/[^a-z]/g, '') || '';
+  const cond   = condEl?.value || 'new';
+  if (!catSel.value) return;
+
+  try {
+    // Get the slug from selected category name
+    const res = await API.ai.priceSuggestion(slug, cond);
+    const d   = res.data;
+    const el  = document.getElementById('price-suggestion');
+    if (d.count > 0) {
+      el.style.display = 'block';
+      el.textContent   =
+        `💡 Similar ${cond} listings: avg ${Fmt.currency(d.avg)}, ` +
+        `range ${Fmt.currency(d.min)}–${Fmt.currency(d.max)}. ` +
+        `Suggested: ${Fmt.currency(d.suggested)}`;
+    } else {
+      el.style.display = 'none';
+    }
+  } catch(e) { /* ignore */ }
+}, 600);
+
+function updatePriceSuggestion() { debouncedPriceSuggestion(); }
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('product-category-select')
+    ?.addEventListener('change', debouncedPriceSuggestion);
+});
+
+// ── Add product form ─────────────────────────────────────────
+let selectedImages = [];
+
+function handleImageSelect(input) {
+  selectedImages = Array.from(input.files).slice(0, 6);
+  const preview  = document.getElementById('image-previews');
+  preview.innerHTML = selectedImages.map(f => {
+    const url = URL.createObjectURL(f);
+    return `<div style="width:68px;height:68px;border-radius:8px;overflow:hidden;
+                        border:1px solid var(--border)">
+      <img src="${url}" style="width:100%;height:100%;object-fit:cover">
+    </div>`;
+  }).join('');
+}
+
+async function handleAddProduct(e) {
+  e.preventDefault();
+  Form.setLoading('add-product-btn', true);
+  try {
+    const data = Form.collect(e.target);
+    const res  = await API.listings.create(data);
+    if (selectedImages.length) {
+      await API.listings.uploadImages(res.id || res.data?.id, selectedImages);
+    }
+    Toast.show('Product published!', 'success');
+    e.target.reset();
+    selectedImages = [];
+    document.getElementById('image-previews').innerHTML = '';
+    document.getElementById('price-suggestion').style.display = 'none';
+    showSection('products', document.querySelector('[onclick*="products"]'));
+  } catch(err) {
+    Toast.show(err.message || 'Could not publish product', 'error');
+  } finally {
+    Form.setLoading('add-product-btn', false);
+  }
+}
+
+// ── All products ─────────────────────────────────────────────
+async function loadAllProducts() {
+  try {
+    const res = await API.listings.getMine();
+    const p   = res.data || [];
+    document.getElementById('products-count').textContent =
+      `${p.length} total listing${p.length !== 1 ? 's' : ''}`;
+    renderProductsTable(p, 'all-products-tbody');
+  } catch(e) {
+    Toast.show('Could not load products', 'error');
+  }
+}
+
+async function toggleProduct(id, isActive) {
+  try {
+    await API.listings.update(id, { is_active: !isActive });
+    Toast.show(isActive ? 'Product deactivated' : 'Product activated', 'success');
+    loadAllProducts();
+    loadDashboard();
+  } catch(e) { Toast.show('Update failed', 'error'); }
+}
+
+function editProduct(id) {
+  window.location.href = `../pages/product.html?id=${id}&edit=1`;
+}
+
+// ── Orders ───────────────────────────────────────────────────
+let currentOrderFilter = 'all';
+async function loadOrders(filter) {
+  currentOrderFilter = filter;
+  try {
+    const res    = await API.orders.getForSeller();
+    let orders   = res.data || [];
+    if (filter !== 'all') orders = orders.filter(o => o.status === filter);
+    const tbody  = document.getElementById('orders-tbody');
+    if (!orders.length) {
+      tbody.innerHTML = `
+        <tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-muted)">
+          No ${filter !== 'all' ? filter : ''} orders yet.
+        </td></tr>`;
+      return;
+    }
+    tbody.innerHTML = orders.map(o => `
+      <tr>
+        <td><code style="font-size:11px">#${o.id.slice(0,8).toUpperCase()}</code></td>
+        <td>${o.buyer_name || '—'}</td>
+        <td>${(o.items || []).length} item(s)</td>
+        <td><strong>${Fmt.currency(o.total)}</strong></td>
+        <td>${Fmt.date(o.created_at)}</td>
+        <td>
+          <span class="badge badge-${
+            o.status === 'delivered' ? 'active' :
+            o.status === 'pending'   ? 'pending' : 'info'
+          }">${o.status}</span>
+        </td>
+        <td style="display:flex;gap:6px">
+          <a href="../pages/track.html?id=${o.id}"
+             class="btn btn-outline btn-sm">Track</a>
+          ${o.status === 'pending'
+            ? `<button class="btn btn-primary btn-sm"
+                 onclick="confirmOrder('${o.id}')">Confirm</button>` : ''}
+        </td>
+      </tr>`).join('');
+  } catch(e) { Toast.show('Could not load orders', 'error'); }
+}
+
+function filterOrders(filter, el) {
+  el.closest('.tab-bar').querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  loadOrders(filter);
+}
+
+async function confirmOrder(id) {
+  try {
+    await API.orders.updateStatus(id, 'confirmed');
+    Toast.show('Order confirmed!', 'success');
+    loadOrders(currentOrderFilter);
+  } catch(e) { Toast.show('Failed', 'error'); }
+}
+
+// ── Analytics ────────────────────────────────────────────────
+async function loadAnalytics() {
+  try {
+    const [summaryRes, topRes] = await Promise.all([
+      API.analytics.getSummary(),
+      API.analytics.getTopProducts(),
+    ]);
+    const s = summaryRes.data || {};
+    document.getElementById('ana-month').textContent   = Fmt.currency(s.month_revenue || 0);
+    document.getElementById('ana-change').textContent  = `${s.revenue_change_pct >= 0 ? '↑' : '↓'} ${Math.abs(s.revenue_change_pct || 0)}% vs last month`;
+    document.getElementById('ana-orders').textContent  = s.total_orders || 0;
+    document.getElementById('ana-pending').textContent = s.pending_orders || 0;
+    document.getElementById('ana-rating').textContent  = `${s.avg_rating || 0}★`;
+
+    const tops = topRes.data || [];
+    const el   = document.getElementById('top-products');
+    if (!tops.length) {
+      el.innerHTML = '<p class="text-sm text-muted">No sales data yet.</p>';
+      return;
+    }
+    el.innerHTML = tops.map((p, i) => `
+      <div style="display:flex;align-items:center;gap:12px;padding:10px 0;
+                  border-bottom:1px solid var(--border)">
+        <div style="font-family:var(--font-display);font-size:18px;font-weight:700;
+                    color:var(--gray-300);width:24px">${i + 1}</div>
+        <div style="flex:1">
+          <div class="text-sm font-medium">${p.name}</div>
+          <div class="text-xs text-muted">
+            ${Fmt.number(p.total_sold)} ${p.unit} sold
+          </div>
+        </div>
+        <div class="text-sm font-semibold" style="color:var(--green)">
+          ${Fmt.currency(p.revenue)}
+        </div>
+      </div>`).join('');
+  } catch(e) { Toast.show('Could not load analytics', 'error'); }
+}
+
+// ── Profile ──────────────────────────────────────────────────
+async function loadProfile() {
+  try {
+    const res = await API.auth.me();
+    const u   = res;
+    document.getElementById('p-name').value  = u.name || '';
+    document.getElementById('p-email').value = u.email || '';
+    document.getElementById('p-phone').value = u.phone || '';
+    document.getElementById('p-biz').value   = u.enterprise_name || '';
+    document.getElementById('p-gst').value   = u.gst_number || '';
+  } catch(e) {}
+}
+
+async function handleSaveProfile(e) {
+  e.preventDefault();
+  try {
+    await API.auth.updateMe({
+      name:            document.getElementById('p-name').value,
+      phone:           document.getElementById('p-phone').value,
+      enterprise_name: document.getElementById('p-biz').value,
+      gst_number:      document.getElementById('p-gst').value,
+    });
+    Toast.show('Profile saved!', 'success');
+    // Update stored user
+    const user = Auth.getUser();
+    if (user) {
+      user.name            = document.getElementById('p-name').value;
+      user.enterprise_name = document.getElementById('p-biz').value;
+      localStorage.setItem('bx_user', JSON.stringify(user));
+    }
+  } catch(err) { Toast.show(err.message || 'Save failed', 'error'); }
+}
+
+async function handleChangePassword(e) {
+  e.preventDefault();
+  const np = document.getElementById('cp-new').value;
+  const cp = document.getElementById('cp-confirm').value;
+  if (np !== cp) { Toast.show('Passwords do not match', 'error'); return; }
+  try {
+    await API.auth.changePassword(
+      document.getElementById('cp-current').value, np
+    );
+    Toast.show('Password updated!', 'success');
+    e.target.reset();
+  } catch(err) { Toast.show(err.message || 'Failed', 'error'); }
+}
+
+// ── Init ─────────────────────────────────────────────────────
+loadComponent('#navbar-wrap', '../components/navbar.html');
+loadDashboard();
+loadCategoriesForForm();
+</script>
+</body>
+</html>
+
+
+

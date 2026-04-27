@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse Materials — BuildXchange</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+</head>
+<body>
+
+<div id="navbar-wrap"></div>
+
+<main>
+  <div class="container" style="padding-top:24px;padding-bottom:48px">
+
+    <!-- AI Banner -->
+    <div class="ai-banner" id="ai-banner" style="display:none">
+      <div class="ai-icon">🤖</div>
+      <div class="ai-text">
+        <div class="ai-title" id="ai-title">Analysing nearby listings…</div>
+        <div class="ai-sub"   id="ai-sub"></div>
+      </div>
+      <a class="ai-cta" id="ai-link" href="#">View offer ›</a>
+    </div>
+
+    <div class="listings-layout">
+
+      <!-- ── Filter Sidebar ── -->
+      <aside class="filter-sidebar">
+        <div class="card filter-panel">
+          <div class="filter-header">
+            <h3>Filters</h3>
+            <span class="filter-clear" onclick="clearAllFilters()">Clear all</span>
+          </div>
+
+          <!-- Condition -->
+          <div class="filter-group">
+            <div class="filter-group-title">Condition</div>
+            <div class="condition-btns">
+              <button class="condition-btn active" data-cond="">All</button>
+              <button class="condition-btn" data-cond="new">New</button>
+              <button class="condition-btn" data-cond="surplus">Surplus</button>
+            </div>
+          </div>
+
+          <!-- Category — loaded from API -->
+          <div class="filter-group">
+            <div class="filter-group-title">Category</div>
+            <div id="filter-categories">
+              <div class="skeleton" style="height:14px;border-radius:4px;margin-bottom:8px"></div>
+              <div class="skeleton" style="height:14px;border-radius:4px;margin-bottom:8px"></div>
+              <div class="skeleton" style="height:14px;border-radius:4px;margin-bottom:8px"></div>
+            </div>
+          </div>
+
+          <!-- Price Range -->
+          <div class="filter-group">
+            <div class="filter-group-title">Max Price (per unit)</div>
+            <div class="price-range-row">
+              <span>₹0</span>
+              <span id="price-max-label">Any</span>
+            </div>
+            <input
+              type="range"
+              class="range-slider"
+              id="price-max"
+              min="0" max="100000" value="100000" step="500"
+              oninput="onPriceChange(this.value)"
+            >
+          </div>
+
+          <!-- Distance -->
+          <div class="filter-group">
+            <div class="filter-group-title">Max Distance</div>
+            <div class="price-range-row">
+              <span>0 km</span>
+              <span id="dist-label">Any</span>
+            </div>
+            <input
+              type="range"
+              class="range-slider"
+              id="dist-max"
+              min="1" max="100" value="100"
+              oninput="onDistChange(this.value)"
+            >
+          </div>
+
+          <!-- Seller Type -->
+          <div class="filter-group">
+            <div class="filter-group-title">Seller Type</div>
+            <label class="check-item">
+              <input type="checkbox" id="f-seller-all" checked onchange="applyFilters()">
+              All sellers
+            </label>
+            <label class="check-item">
+              <input type="checkbox" id="f-seller-surplus" onchange="applyFilters()">
+              Construction sites only
+            </label>
+          </div>
+
+          <button class="btn btn-primary btn-full" onclick="applyFilters()">
+            Apply Filters
+          </button>
+        </div>
+      </aside>
+
+      <!-- ── Products Area ── -->
+      <div class="products-area">
+
+        <!-- Top bar -->
+        <div class="products-topbar">
+          <span class="results-text">
+            <strong id="results-count">—</strong>
+            results
+            <span id="search-label"></span>
+          </span>
+          <div class="sort-control">
+            <label>Sort:</label>
+            <select class="form-control" id="sort-select"
+              style="width:auto;padding:7px 10px;font-size:12px"
+              onchange="applyFilters()">
+              <option value="recent">Recently Added</option>
+              <option value="price_asc">Price: Low → High</option>
+              <option value="price_desc">Price: High → Low</option>
+              <option value="distance">Distance</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Product Grid -->
+        <div class="products-grid" id="listings-grid">
+          <!-- skeletons -->
+          <div class="skeleton" style="height:280px;border-radius:12px"></div>
+          <div class="skeleton" style="height:280px;border-radius:12px"></div>
+          <div class="skeleton" style="height:280px;border-radius:12px"></div>
+          <div class="skeleton" style="height:280px;border-radius:12px"></div>
+          <div class="skeleton" style="height:280px;border-radius:12px"></div>
+          <div class="skeleton" style="height:280px;border-radius:12px"></div>
+        </div>
+
+        <!-- Empty state -->
+        <div id="listings-empty" style="display:none;text-align:center;padding:60px 0">
+          <div style="font-size:40px;margin-bottom:12px">🔍</div>
+          <h3 style="margin-bottom:8px">No listings found</h3>
+          <p class="text-muted">Try adjusting your filters or search term.</p>
+          <button class="btn btn-outline btn-sm"
+            style="margin-top:16px" onclick="clearAllFilters()">
+            Clear all filters
+          </button>
+        </div>
+
+        <!-- Pagination -->
+        <div id="pagination" style="display:flex;justify-content:center;gap:6px;margin-top:24px"></div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<div id="footer-wrap"></div>
+
+<script src="../assets/js/utils.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/cart.js"></script>
+<script>
+/* ============================================================
+   listings.html — 100% live data, no hardcoded values
+   ============================================================ */
+
+let currentPage  = 1;
+let totalPages   = 1;
+const PRICE_MAX  = 100000;
+const DIST_MAX   = 100;
+
+// ── Load categories into filter sidebar ─────────────────────
+async function loadFilterCategories() {
+  const container = document.getElementById('filter-categories');
+  try {
+    const res  = await API.categories.getAll();
+    const cats = res.data || [];
+
+    if (!cats.length) {
+      container.innerHTML = '<p class="text-xs text-muted">No categories.</p>';
+      return;
+    }
+
+    container.innerHTML = cats.map(c => `
+      <label class="check-item">
+        <input type="checkbox"
+               class="cat-filter"
+               value="${c.slug}"
+               onchange="applyFilters()">
+        ${c.icon} ${c.name}
+      </label>`).join('');
+
+    // Pre-check if ?category= in URL
+    const catParam = Params.get('category');
+    if (catParam) {
+      const slugs = catParam.split(',');
+      container.querySelectorAll('.cat-filter').forEach(cb => {
+        if (slugs.includes(cb.value)) cb.checked = true;
+      });
+    }
+  } catch(e) {
+    container.innerHTML = '<p class="text-xs text-muted">Could not load categories.</p>';
+  }
+}
+
+// ── Build query params from filter state ─────────────────────
+function buildParams() {
+  const params = { page: currentPage, limit: 9 };
+
+  const q = Params.get('q');
+  if (q) params.q = q;
+
+  // Checked categories
+  const checkedCats = [...document.querySelectorAll('.cat-filter:checked')]
+    .map(el => el.value);
+  if (checkedCats.length) params.category = checkedCats.join(',');
+
+  // Condition
+  const activeBtn = document.querySelector('.condition-btn.active');
+  const cond      = activeBtn?.dataset.cond || '';
+  if (cond) params.condition = cond;
+
+  // Price max (only apply if not at maximum)
+  const priceMax = parseInt(document.getElementById('price-max').value);
+  if (priceMax < PRICE_MAX) params.price_max = priceMax;
+
+  // Distance max
+  const distMax = parseInt(document.getElementById('dist-max').value);
+  if (distMax < DIST_MAX) params.distance_max = distMax;
+
+  // Sort
+  params.sort = document.getElementById('sort-select').value;
+
+  // Buyer location from localStorage
+  const loc = JSON.parse(localStorage.getItem('bx_location') || 'null');
+  if (loc?.lat) { params.lat = loc.lat; params.lng = loc.lng; }
+
+  // Surplus-only seller filter
+  const surplusOnly = document.getElementById('f-seller-surplus')?.checked;
+  if (surplusOnly) params.condition = 'surplus';
+
+  return params;
+}
+
+// ── Fetch and render listings ────────────────────────────────
+async function loadListings() {
+  const grid = document.getElementById('listings-grid');
+  const empty = document.getElementById('listings-empty');
+  empty.style.display = 'none';
+
+  // Show skeletons
+  grid.innerHTML = Array(9).fill(
+    '<div class="skeleton" style="height:280px;border-radius:12px"></div>'
+  ).join('');
+
+  try {
+    const params = buildParams();
+    const res    = await API.listings.getAll(params);
+    const items  = res.data || [];
+
+    document.getElementById('results-count').textContent =
+      Fmt.number(res.total || items.length);
+    totalPages = res.pages || 1;
+    renderPagination();
+
+    if (!items.length) {
+      grid.innerHTML     = '';
+      empty.style.display = 'block';
+      document.getElementById('ai-banner').style.display = 'none';
+      return;
+    }
+
+    grid.innerHTML = items.map(l => renderProductCard(l)).join('');
+
+    // AI banner — show savings tip if any surplus listing has savings
+    const best = items.find(l => l.market_price && l.market_price > l.price);
+    if (best) {
+      const saving = best.market_price - best.price;
+      document.getElementById('ai-banner').style.display = 'flex';
+      document.getElementById('ai-title').textContent =
+        `${best.name} available${best.distance_km ? ' ' + Fmt.distance(best.distance_km) + ' away' : ''}`;
+      document.getElementById('ai-sub').textContent =
+        `Save ${Fmt.currency(saving)} vs market price`;
+      document.getElementById('ai-link').href = `product.html?id=${best.id}`;
+    } else {
+      document.getElementById('ai-banner').style.display = 'none';
+    }
+
+  } catch(e) {
+    grid.innerHTML = `
+      <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-muted)">
+        <p>Could not load listings. Is the backend running?</p>
+        <button class="btn btn-primary btn-sm" style="margin-top:12px"
+          onclick="loadListings()">Retry</button>
+      </div>`;
+  }
+}
+
+// ── Pagination ───────────────────────────────────────────────
+function renderPagination() {
+  const el = document.getElementById('pagination');
+  if (totalPages <= 1) { el.innerHTML = ''; return; }
+
+  let html = '';
+  if (currentPage > 1) {
+    html += `<button class="btn btn-outline btn-sm" onclick="goPage(${currentPage - 1})">← Prev</button>`;
+  }
+  // Show at most 5 page numbers around current
+  const start = Math.max(1, currentPage - 2);
+  const end   = Math.min(totalPages, currentPage + 2);
+  for (let i = start; i <= end; i++) {
+    html += `<button class="btn btn-sm ${i === currentPage ? 'btn-primary' : 'btn-outline'}"
+                onclick="goPage(${i})">${i}</button>`;
+  }
+  if (currentPage < totalPages) {
+    html += `<button class="btn btn-outline btn-sm" onclick="goPage(${currentPage + 1})">Next →</button>`;
+  }
+  el.innerHTML = html;
+}
+
+function goPage(p) {
+  currentPage = p;
+  loadListings();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── Filter helpers ───────────────────────────────────────────
+function applyFilters() {
+  currentPage = 1;
+  loadListings();
+}
+
+function clearAllFilters() {
+  // Reset condition
+  document.querySelectorAll('.condition-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('.condition-btn[data-cond=""]').classList.add('active');
+  // Reset categories
+  document.querySelectorAll('.cat-filter').forEach(cb => cb.checked = false);
+  // Reset sliders
+  document.getElementById('price-max').value  = PRICE_MAX;
+  document.getElementById('dist-max').value   = DIST_MAX;
+  document.getElementById('price-max-label').textContent = 'Any';
+  document.getElementById('dist-label').textContent      = 'Any';
+  // Reset seller filter
+  document.getElementById('f-seller-all').checked     = true;
+  document.getElementById('f-seller-surplus').checked = false;
+  // Remove URL params
+  window.history.replaceState({}, '', window.location.pathname);
+  applyFilters();
+}
+
+function onPriceChange(val) {
+  const num = parseInt(val);
+  document.getElementById('price-max-label').textContent =
+    num >= PRICE_MAX ? 'Any' : Fmt.currency(num);
+  applyFilters();
+}
+
+function onDistChange(val) {
+  const num = parseInt(val);
+  document.getElementById('dist-label').textContent =
+    num >= DIST_MAX ? 'Any' : num + ' km';
+  applyFilters();
+}
+
+// ── Condition buttons ────────────────────────────────────────
+document.querySelectorAll('.condition-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.condition-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyFilters();
+  });
+});
+
+// ── renderProductCard for pages/ context ─────────────────────
+function renderProductCard(listing) {
+  const isSurplus   = listing.condition === 'surplus';
+  const badgeClass  = isSurplus ? 'badge-surplus' : 'badge-new';
+  const badgeText   = isSurplus ? 'Surplus' : 'New';
+  const savePercent = listing.market_price && listing.market_price > listing.price
+    ? Math.round((1 - listing.price / listing.market_price) * 100) : null;
+
+  return `
+    <div class="product-card card-hover"
+         onclick="window.location.href='product.html?id=${listing.id}'">
+      <div class="img-wrap">
+        <span class="qty-tag">
+          ${Fmt.number(listing.quantity)} ${listing.unit} avail.
+        </span>
+        ${listing.image_urls && listing.image_urls.length
+          ? `<img src="${listing.image_urls[0]}" alt="${listing.name}">`
+          : `<span class="cat-emoji">${listing.category_icon || '📦'}</span>`}
+      </div>
+      <div class="body">
+        <div class="prod-header">
+          <div class="prod-name">${listing.name}</div>
+          <span class="badge ${badgeClass}">${badgeText}</span>
+        </div>
+        <div class="seller-name">${listing.seller_name || ''}</div>
+        <div class="meta-row">
+          ${listing.distance_km != null
+            ? `<span class="meta-pill">📍 ${Fmt.distance(listing.distance_km)}</span>` : ''}
+          ${listing.delivery_cost != null
+            ? `<span class="meta-pill">🚛 ${Fmt.currency(listing.delivery_cost)}</span>` : ''}
+        </div>
+        <div class="price-row">
+          <span class="price">${Fmt.currency(listing.price)}</span>
+          <span class="unit">/${listing.unit}</span>
+          ${savePercent > 0
+            ? `<span class="save">↓ ${savePercent}% off</span>` : ''}
+        </div>
+        <div class="card-actions">
+          <button class="btn btn-outline btn-sm"
+            onclick="event.stopPropagation();
+                     quickAddToCart('${listing.id}','${listing.name}',
+                     ${listing.price},'${listing.unit}',${listing.quantity})">
+            + Cart
+          </button>
+          <button class="btn btn-primary btn-sm"
+            onclick="event.stopPropagation();
+                     window.location.href='product.html?id=${listing.id}'">
+            View
+          </button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function quickAddToCart(id, name, price, unit, maxQty) {
+  const cart = JSON.parse(localStorage.getItem('bx_cart') || '[]');
+  const ex   = cart.find(i => i.listing_id === id);
+  if (ex) ex.qty = Math.min(ex.qty + 1, maxQty);
+  else cart.push({ listing_id: id, name, price, unit, qty: 1, max_qty: maxQty });
+  localStorage.setItem('bx_cart', JSON.stringify(cart));
+  if (typeof Cart !== 'undefined') Cart.updateBadge();
+  Toast.show('Added to cart!', 'success');
+}
+
+// ── Show search query in label ────────────────────────────────
+const q = Params.get('q');
+if (q) {
+  document.getElementById('search-label').textContent = `for "${q}"`;
+}
+
+// ── Pre-set condition from URL ────────────────────────────────
+const condParam = Params.get('condition');
+if (condParam) {
+  document.querySelectorAll('.condition-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.querySelector(`.condition-btn[data-cond="${condParam}"]`);
+  if (btn) btn.classList.add('active');
+}
+
+// ── Initialise ────────────────────────────────────────────────
+loadComponent('#navbar-wrap', '../components/navbar.html');
+loadComponent('#footer-wrap', '../components/footer.html');
+loadFilterCategories().then(() => loadListings());
+</script>
+</body>
+</html>
+
+
+

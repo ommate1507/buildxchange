@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BuildXchange — Buy &amp; Sell Surplus Construction Materials</title>
+  <meta name="description" content="India's circular economy marketplace for construction materials.">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/layout.css">
+</head>
+
+<body>
+
+  <div id="navbar-wrap"></div>
+
+  <!-- ── Hero ── -->
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-text">
+        <div class="hero-badge">
+          <span class="dot"></span>
+          Circular Economy for Construction
+        </div>
+        <h1>Reduce Waste.<br>Buy <span class="accent">Surplus</span> Materials<br>at Lower Cost.</h1>
+        <p>Connect construction sites with surplus materials to builders who need them. Save money. Build smarter.</p>
+        <div class="hero-btns">
+          <a href="pages/listings.html" class="btn btn-primary btn-lg">Browse Materials</a>
+          <a href="pages/register.html?role=surplus_seller" class="btn-hero-outline">Sell Surplus ›</a>
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <span class="num" id="stat-listings">—</span>
+            <span class="lbl">Active Listings</span>
+          </div>
+          <div class="hero-stat">
+            <span class="num" id="stat-sellers">—</span>
+            <span class="lbl">Verified Sellers</span>
+          </div>
+          <div class="hero-stat">
+            <span class="num" id="stat-surplus">—</span>
+            <span class="lbl">Surplus Listed</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live listings card — populated from API -->
+      <div class="hero-visual">
+        <div class="exchange-card">
+          <div class="card-title">Live Listings Near You</div>
+          <div id="hero-live-listings">
+            <!-- skeleton -->
+            <div class="skeleton" style="height:52px;border-radius:8px;margin-bottom:5px"></div>
+            <div class="skeleton" style="height:52px;border-radius:8px;margin-bottom:5px"></div>
+            <div class="skeleton" style="height:52px;border-radius:8px"></div>
+          </div>
+          <div class="exc-savings" id="hero-savings-msg" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Main ── -->
+  <main>
+    <div class="container">
+
+      <!-- Categories — loaded from API -->
+      <section class="page-section">
+        <div class="flex-between section-heading">
+          <h2>Browse by Category</h2>
+          <a href="pages/listings.html" class="btn btn-ghost btn-sm">View all →</a>
+        </div>
+        <div class="category-grid" id="category-grid">
+          <!-- skeletons while loading -->
+          <div class="skeleton" style="height:88px;border-radius:8px"></div>
+          <div class="skeleton" style="height:88px;border-radius:8px"></div>
+          <div class="skeleton" style="height:88px;border-radius:8px"></div>
+          <div class="skeleton" style="height:88px;border-radius:8px"></div>
+          <div class="skeleton" style="height:88px;border-radius:8px"></div>
+          <div class="skeleton" style="height:88px;border-radius:8px"></div>
+        </div>
+      </section>
+
+      <!-- AI Banner — only shown when listings exist -->
+      <div class="ai-banner" id="ai-banner" style="display:none">
+        <div class="ai-icon">🤖</div>
+        <div class="ai-text">
+          <div class="ai-title" id="ai-banner-title">Smart suggestions loading…</div>
+          <div class="ai-sub" id="ai-banner-sub"></div>
+        </div>
+        <a class="ai-cta" id="ai-banner-link" href="pages/listings.html">View all ›</a>
+      </div>
+
+      <!-- Nearby Listings — from API -->
+      <section class="page-section">
+        <div class="flex-between section-heading">
+          <h2>Listings Near You</h2>
+          <select class="form-control" id="home-sort" style="width:auto;font-size:12px;padding:6px 10px">
+            <option value="distance">Nearest first</option>
+            <option value="price_asc">Price: Low → High</option>
+            <option value="recent">Recently added</option>
+          </select>
+        </div>
+        <div id="home-listings-wrap">
+          <div class="products-grid" id="home-listings">
+            <div class="skeleton" style="height:280px;border-radius:12px"></div>
+            <div class="skeleton" style="height:280px;border-radius:12px"></div>
+            <div class="skeleton" style="height:280px;border-radius:12px"></div>
+            <div class="skeleton" style="height:280px;border-radius:12px"></div>
+            <div class="skeleton" style="height:280px;border-radius:12px"></div>
+            <div class="skeleton" style="height:280px;border-radius:12px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Surplus Section — from API -->
+      <section class="page-section" id="surplus-section" style="display:none">
+        <div class="flex-between section-heading">
+          <div>
+            <h2>Surplus Materials</h2>
+            <p class="text-sm text-muted" style="margin-top:3px">
+              Save up to 40% vs new stock
+            </p>
+          </div>
+          <a href="pages/listings.html?condition=surplus" class="btn btn-outline btn-sm">
+            View all surplus
+          </a>
+        </div>
+        <div class="products-grid" id="surplus-listings"></div>
+      </section>
+
+      <!-- Empty state — shown when no listings at all -->
+      <div id="empty-state" style="display:none;text-align:center;padding:60px 0">
+        <div style="font-size:48px;margin-bottom:16px">🏗️</div>
+        <h3 style="margin-bottom:8px">No listings yet</h3>
+        <p class="text-muted" style="margin-bottom:24px">
+          Be the first to list materials on BuildXchange.
+        </p>
+        <a href="pages/register.html?role=seller" class="btn btn-primary">
+          Start Selling
+        </a>
+      </div>
+
+    </div>
+  </main>
+
+  <div id="footer-wrap"></div>
+
+  <script src="assets/js/utils.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/cart.js"></script>
+  <script>
+    /* ============================================================
+       index.html — all data loaded from API, nothing hardcoded
+       ============================================================ */
+
+    // ── Load categories from API ──────────────────────────────────
+    async function loadCategories() {
+      const grid = document.getElementById('category-grid');
+      try {
+        const res = await API.categories.getAll();
+        const cats = res.data || [];
+
+        if (!cats.length) {
+          grid.innerHTML = '<p class="text-muted">No categories found.</p>';
+          return;
+        }
+
+        grid.innerHTML = cats.map(c => `
+      <div class="category-card"
+           onclick="window.location.href='pages/listings.html?category=${c.slug}'">
+        <div class="cat-icon">${c.icon}</div>
+        <div class="cat-name">${c.name}</div>
+      </div>`).join('');
+      } catch (e) {
+        grid.innerHTML = '<p class="text-muted text-sm">Could not load categories.</p>';
+      }
+    }
+
+    // ── Load nearby listings from API ─────────────────────────────
+    async function loadHomeListings() {
+      const grid = document.getElementById('home-listings');
+      const sort = document.getElementById('home-sort').value;
+      const location = JSON.parse(localStorage.getItem('bx_location') || 'null');
+      const lat = location?.lat;
+      const lng = location?.lng;
+
+      try {
+        const params = { limit: 6, sort };
+        if (lat) params.lat = lat;
+        if (lng) params.lng = lng;
+
+        const res = await API.listings.getAll(params);
+        const listings = res.data || [];
+
+        if (!listings.length) {
+          grid.innerHTML = '';
+          document.getElementById('empty-state').style.display = 'block';
+          return;
+        }
+
+        document.getElementById('empty-state').style.display = 'none';
+        grid.innerHTML = listings.map(l => renderProductCard(l, 'pages/')).join('');
+
+        // Update hero stats
+        document.getElementById('stat-listings').textContent =
+          Fmt.number(res.total || listings.length) + '+';
+
+        // Show AI banner with first listing info
+        const first = listings[0];
+        document.getElementById('ai-banner').style.display = 'flex';
+        document.getElementById('ai-banner-title').textContent =
+          `${first.name} available${first.distance_km ? ' ' + Fmt.distance(first.distance_km) + ' away' : ''}`;
+        document.getElementById('ai-banner-sub').textContent =
+          first.market_price && first.market_price > first.price
+            ? `Save ${Fmt.currency(first.market_price - first.price)} vs market price`
+            : 'Check the latest listings near you';
+
+      } catch (e) {
+        grid.innerHTML = `
+      <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-muted)">
+        <p>Backend not connected. Make sure the API is running on port 8000.</p>
+        <a href="pages/listings.html" class="btn btn-primary btn-sm"
+           style="margin-top:12px">Try again</a>
+      </div>`;
+      }
+    }
+
+    // ── Load surplus listings ─────────────────────────────────────
+    async function loadSurplusListings() {
+      try {
+        const res = await API.listings.getAll({ limit: 3, condition: 'surplus', sort: 'recent' });
+        const listings = res.data || [];
+
+        if (!listings.length) return;
+
+        document.getElementById('surplus-section').style.display = 'block';
+        document.getElementById('surplus-listings').innerHTML =
+          listings.map(l => renderProductCard(l, 'pages/')).join('');
+      } catch (e) { /* surplus section just stays hidden */ }
+    }
+
+    // ── Load hero live card ───────────────────────────────────────
+    async function loadHeroCard() {
+      try {
+        const res = await API.listings.getAll({ limit: 3, sort: 'recent' });
+        const listings = res.data || [];
+        const container = document.getElementById('hero-live-listings');
+
+        if (!listings.length) {
+          container.innerHTML = `
+        <div style="text-align:center;padding:20px;color:rgba(255,255,255,0.4);font-size:13px">
+          No listings yet — be the first!
+        </div>`;
+          return;
+        }
+
+        container.innerHTML = listings.map(l => `
+      <div class="exc-item"
+           onclick="window.location.href='pages/product.html?id=${l.id}'"
+           style="cursor:pointer">
+        <div class="exc-icon" style="background:rgba(255,255,255,0.08)">
+          ${l.category_icon || '📦'}
+        </div>
+        <div class="exc-info">
+          <div class="exc-name">
+            ${l.name}
+            <span class="badge ${l.condition === 'surplus' ? 'badge-surplus' : 'badge-new'}">
+              ${l.condition === 'surplus' ? 'Surplus' : 'New'}
+            </span>
+          </div>
+          <div class="exc-qty">
+            ${Fmt.number(l.quantity)} ${l.unit}
+            ${l.seller_name ? '· ' + l.seller_name : ''}
+            ${l.distance_km ? '· ' + Fmt.distance(l.distance_km) : ''}
+          </div>
+        </div>
+        <div class="exc-price">
+          ${Fmt.currency(l.price)}
+          <span style="font-size:9px;color:rgba(255,255,255,0.4)">/${l.unit}</span>
+        </div>
+      </div>`).join('');
+
+        // Savings message
+        const withSavings = listings.find(
+          l => l.market_price && l.market_price > l.price
+        );
+        if (withSavings) {
+          const saving = withSavings.market_price - withSavings.price;
+          const savEl = document.getElementById('hero-savings-msg');
+          savEl.style.display = 'block';
+          savEl.textContent = `💡 Save up to ${Fmt.currency(saving)} vs market price`;
+        }
+      } catch (e) { /* hero card silently fails */ }
+    }
+
+    // ── Load platform stats ───────────────────────────────────────
+    async function loadStats() {
+      try {
+        // Count total listings
+        const all = await API.listings.getAll({ limit: 1 });
+        const total = all.total || 0;
+        document.getElementById('stat-listings').textContent = Fmt.number(total) + '+';
+
+        // Count surplus
+        const surplus = await API.listings.getAll({ limit: 1, condition: 'surplus' });
+        document.getElementById('stat-surplus').textContent =
+          Fmt.number(surplus.total || 0) + '+';
+
+        // Sellers count is not a separate endpoint so we approximate from total
+        document.getElementById('stat-sellers').textContent =
+          Math.max(1, Math.floor((total || 0) / 3)) + '+';
+      } catch (e) { /* stats silently fail */ }
+    }
+
+    // ── renderProductCard override for root-level links ───────────
+    function renderProductCard(listing, prefix = '') {
+      const isSurplus = listing.condition === 'surplus';
+      const badgeClass = isSurplus ? 'badge-surplus' : 'badge-new';
+      const badgeText = isSurplus ? 'Surplus' : 'New';
+      const savePercent = listing.market_price && listing.market_price > listing.price
+        ? Math.round((1 - listing.price / listing.market_price) * 100) : null;
+
+      return `
+    <div class="product-card card-hover"
+         onclick="window.location.href='${prefix}product.html?id=${listing.id}'">
+      <div class="img-wrap">
+        <span class="qty-tag">
+          ${Fmt.number(listing.quantity)} ${listing.unit} avail.
+        </span>
+        ${listing.image_urls && listing.image_urls.length
+          ? `<img src="${listing.image_urls[0]}" alt="${listing.name}">`
+          : `<span class="cat-emoji">${listing.category_icon || '📦'}</span>`}
+      </div>
+      <div class="body">
+        <div class="prod-header">
+          <div class="prod-name">${listing.name}</div>
+          <span class="badge ${badgeClass}">${badgeText}</span>
+        </div>
+        <div class="seller-name">${listing.seller_name || ''}</div>
+        <div class="meta-row">
+          ${listing.distance_km != null
+          ? `<span class="meta-pill">📍 ${Fmt.distance(listing.distance_km)}</span>` : ''}
+          ${listing.delivery_cost != null
+          ? `<span class="meta-pill">🚛 ${Fmt.currency(listing.delivery_cost)}</span>` : ''}
+        </div>
+        <div class="price-row">
+          <span class="price">${Fmt.currency(listing.price)}</span>
+          <span class="unit">/${listing.unit}</span>
+          ${savePercent > 0
+          ? `<span class="save">↓ ${savePercent}% off</span>` : ''}
+        </div>
+        <div class="card-actions">
+          <button class="btn btn-outline btn-sm"
+            onclick="event.stopPropagation(); quickAddToCart('${listing.id}','${listing.name}',${listing.price},'${listing.unit}',${listing.quantity})">
+            + Cart
+          </button>
+          <button class="btn btn-primary btn-sm"
+            onclick="event.stopPropagation();
+                     window.location.href='${prefix}product.html?id=${listing.id}'">
+            View
+          </button>
+        </div>
+      </div>
+    </div>`;
+    }
+
+    function quickAddToCart(id, name, price, unit, maxQty) {
+      const cart = JSON.parse(localStorage.getItem('bx_cart') || '[]');
+      const ex = cart.find(i => i.listing_id === id);
+      if (ex) {
+        ex.qty = Math.min(ex.qty + 1, maxQty);
+      } else {
+        cart.push({ listing_id: id, name, price, unit, qty: 1, max_qty: maxQty });
+      }
+      localStorage.setItem('bx_cart', JSON.stringify(cart));
+      if (typeof Cart !== 'undefined') Cart.updateBadge();
+      Toast.show('Added to cart!', 'success');
+    }
+
+    // ── Sort change ───────────────────────────────────────────────
+    document.getElementById('home-sort').addEventListener('change', loadHomeListings);
+
+    // ── Initialise ────────────────────────────────────────────────
+    loadComponent('#navbar-wrap', 'components/navbar.html');
+    loadComponent('#footer-wrap', 'components/footer.html');
+
+    Promise.all([
+      loadCategories(),
+      loadHomeListings(),
+      loadSurplusListings(),
+      loadHeroCard(),
+      loadStats(),
+    ]);
+  </script>
+</body>
+
+</html>

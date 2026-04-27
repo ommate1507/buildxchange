@@ -1,0 +1,597 @@
+<!-- ============================================================
+     BuildXchange — Email OTP Verification Modal
+     Port: 8000 (FastAPI backend)
+     Resend cooldown: 60 seconds
+     Dev mode: shows OTP directly on screen
+     ============================================================ -->
+<style>
+  #otp-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 9000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    animation: otpFadeIn 0.2s ease;
+  }
+
+  @keyframes otpFadeIn {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  #otp-box {
+    background: #ffffff;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 420px;
+    padding: 32px 28px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+    text-align: center;
+  }
+
+  .otp-icon {
+    width: 64px;
+    height: 64px;
+    background: #FFF0E8;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    margin: 0 auto 18px;
+  }
+
+  #otp-box h3 {
+    font-size: 19px;
+    font-weight: 700;
+    color: #181715;
+    margin: 0 0 8px;
+  }
+
+  .otp-desc {
+    font-size: 13px;
+    color: #6B6A65;
+    margin: 0 0 5px;
+    line-height: 1.5;
+  }
+
+  .otp-email-show {
+    font-size: 14px;
+    font-weight: 600;
+    color: #D4500A;
+    display: block;
+    margin-bottom: 20px;
+  }
+
+  /* Dev OTP banner — shown when SMTP not configured */
+  #otp-dev-banner {
+    display: none;
+    background: #0B1E12;
+    border: 1.5px solid #1E6B45;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    text-align: left;
+  }
+
+  #otp-dev-banner .dev-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    color: #6DDBA2;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+
+  #otp-dev-banner .dev-code {
+    font-family: 'Courier New', monospace;
+    font-size: 30px;
+    font-weight: 700;
+    color: #F97D3C;
+    letter-spacing: 8px;
+  }
+
+  #otp-dev-banner .dev-note {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.45);
+    margin-top: 4px;
+  }
+
+  /* 6 digit inputs */
+  .otp-digits {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+
+  .otp-d {
+    width: 46px;
+    height: 54px;
+    border: 1.5px solid #C8C7C2;
+    border-radius: 10px;
+    font-size: 22px;
+    font-weight: 700;
+    text-align: center;
+    color: #181715;
+    background: #fff;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    caret-color: transparent;
+  }
+
+  .otp-d:focus {
+    border-color: #D4500A;
+    box-shadow: 0 0 0 3px rgba(212, 80, 10, 0.1);
+  }
+
+  .otp-d.filled {
+    border-color: #D4500A;
+    background: #FDF0EA;
+  }
+
+  .otp-d.correct {
+    border-color: #1E6B45;
+    background: #EAF5EE;
+  }
+
+  .otp-d.wrong {
+    border-color: #C0392B;
+    background: #FDF1EF;
+  }
+
+  /* Verify button */
+  #otp-verify-btn {
+    width: 100%;
+    padding: 13px;
+    background: #D4500A;
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-bottom: 14px;
+    font-family: inherit;
+    transition: background 0.15s, opacity 0.15s;
+  }
+
+  #otp-verify-btn:hover:not(:disabled) {
+    background: #A83D07;
+  }
+
+  #otp-verify-btn:disabled {
+    background: #C8C7C2;
+    cursor: not-allowed;
+  }
+
+  #otp-verify-btn.loading::after {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.5s linear infinite;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Status message */
+  #otp-status {
+    display: none;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 12px;
+  }
+
+  #otp-status.err {
+    background: #FDF1EF;
+    color: #C0392B;
+    display: block;
+  }
+
+  #otp-status.ok {
+    background: #EAF5EE;
+    color: #1E6B45;
+    display: block;
+  }
+
+  /* Timer + resend */
+  .otp-timer-row {
+    font-size: 12px;
+    color: #9A9892;
+    margin-bottom: 8px;
+  }
+
+  .otp-timer-row strong {
+    color: #181715;
+  }
+
+  #otp-timer-expired {
+    display: none;
+    font-size: 12px;
+    color: #C0392B;
+    margin-bottom: 8px;
+  }
+
+  #otp-resend-btn {
+    background: none;
+    border: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: #D4500A;
+    cursor: pointer;
+    font-family: inherit;
+    padding: 0;
+  }
+
+  #otp-resend-btn:disabled {
+    color: #C8C7C2;
+    cursor: not-allowed;
+  }
+
+  #otp-cancel-btn {
+    display: block;
+    margin: 12px auto 0;
+    font-size: 12px;
+    color: #9A9892;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+  }
+</style>
+
+<!-- Modal HTML -->
+<div id="otp-overlay" style="display:none">
+  <div id="otp-box">
+    <div class="otp-icon">✉️</div>
+    <h3>Verify your email</h3>
+    <p class="otp-desc">Enter the 6-digit code sent to</p>
+    <span class="otp-email-show" id="otp-email-label">—</span>
+
+    <!-- Dev mode banner — visible when SMTP not configured -->
+    <div id="otp-dev-banner">
+      <div class="dev-label">🛠 Dev Mode — Your OTP Code</div>
+      <div class="dev-code" id="otp-dev-code">——————</div>
+      <div class="dev-note">
+        SMTP not configured. Copy this code and paste below.<br>
+        Also visible in backend terminal window.
+      </div>
+    </div>
+
+    <!-- Status message -->
+    <div id="otp-status"></div>
+
+    <!-- 6 digit inputs -->
+    <div class="otp-digits">
+      <input class="otp-d" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" data-i="0">
+      <input class="otp-d" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" data-i="1">
+      <input class="otp-d" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" data-i="2">
+      <input class="otp-d" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" data-i="3">
+      <input class="otp-d" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" data-i="4">
+      <input class="otp-d" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" data-i="5">
+    </div>
+
+    <button id="otp-verify-btn" disabled onclick="EmailOTP._verify()">
+      Verify Email
+    </button>
+
+    <div class="otp-timer-row">
+      Code expires in <strong id="otp-countdown">10:00</strong>
+    </div>
+    <div id="otp-timer-expired">
+      ⏱ Code expired — please request a new one
+    </div>
+
+    <button id="otp-resend-btn" disabled onclick="EmailOTP._resend()">
+      Resend code
+    </button>
+
+    <button id="otp-cancel-btn" onclick="EmailOTP.close()">
+      Cancel
+    </button>
+  </div>
+</div>
+
+<script>
+  /* ============================================================
+     EmailOTP — Self-contained OTP modal
+     Backend URL: http://localhost:8000  (port 8000)
+     Resend cooldown: 60 seconds
+     ============================================================ */
+
+  const EmailOTP = (() => {
+
+    const API = 'http://localhost:8000/api';
+    const RESEND_SEC = 60;   // ← resend cooldown in seconds
+
+    let _email = '';
+    let _onVerified = null;
+    let _countdown = null;
+    let _resendTick = null;
+    let _timeLeft = 600;
+
+    // ── Helpers ────────────────────────────────────────────────
+    function _getCode() {
+      return [...document.querySelectorAll('.otp-d')]
+        .map(d => d.value).join('');
+    }
+
+    function _setStatus(msg, type) {
+      const el = document.getElementById('otp-status');
+      el.textContent = msg;
+      el.className = type === 'error' ? 'err' : 'ok';
+    }
+
+    function _clearStatus() {
+      const el = document.getElementById('otp-status');
+      el.className = '';
+      el.textContent = '';
+    }
+
+    function _startExpireCountdown(seconds) {
+      clearInterval(_countdown);
+      _timeLeft = seconds;
+      const cdEl = document.getElementById('otp-countdown');
+      const expiredEl = document.getElementById('otp-timer-expired');
+      const timerRow = document.querySelector('.otp-timer-row');
+
+      _countdown = setInterval(() => {
+        _timeLeft--;
+        const m = String(Math.floor(_timeLeft / 60)).padStart(2, '0');
+        const s = String(_timeLeft % 60).padStart(2, '0');
+        cdEl.textContent = `${m}:${s}`;
+
+        if (_timeLeft <= 0) {
+          clearInterval(_countdown);
+          timerRow.style.display = 'none';
+          expiredEl.style.display = 'block';
+          document.getElementById('otp-verify-btn').disabled = true;
+          // Enable resend immediately when expired
+          const resendBtn = document.getElementById('otp-resend-btn');
+          resendBtn.disabled = false;
+          resendBtn.textContent = 'Send new code';
+        }
+      }, 1000);
+    }
+
+    function _startResendCooldown() {
+      clearInterval(_resendTick);
+      const btn = document.getElementById('otp-resend-btn');
+      btn.disabled = true;
+      let left = RESEND_SEC;
+      btn.textContent = `Resend in ${left}s`;
+
+      _resendTick = setInterval(() => {
+        left--;
+        btn.textContent = `Resend in ${left}s`;
+        if (left <= 0) {
+          clearInterval(_resendTick);
+          btn.disabled = false;
+          btn.textContent = 'Resend code';
+        }
+      }, 1000);
+    }
+
+    function _initInputs() {
+      const inputs = [...document.querySelectorAll('.otp-d')];
+      inputs.forEach(inp => {
+        inp.value = '';
+        inp.className = 'otp-d';
+      });
+      document.getElementById('otp-verify-btn').disabled = true;
+
+      inputs.forEach((inp, i) => {
+        // Remove old listeners by cloning
+        const clone = inp.cloneNode(true);
+        inp.parentNode.replaceChild(clone, inp);
+      });
+
+      // Re-fetch after cloning
+      const fresh = [...document.querySelectorAll('.otp-d')];
+      fresh.forEach((inp, i) => {
+        inp.addEventListener('input', e => {
+          const v = e.target.value.replace(/\D/g, '');
+          e.target.value = v;
+          inp.classList.toggle('filled', !!v);
+          if (v && i < 5) fresh[i + 1].focus();
+          document.getElementById('otp-verify-btn').disabled =
+            _getCode().length !== 6;
+          _clearStatus();
+        });
+
+        inp.addEventListener('keydown', e => {
+          if (e.key === 'Backspace' && !inp.value && i > 0) {
+            fresh[i - 1].focus();
+          }
+          if (!/^\d$/.test(e.key) &&
+            !['Backspace', 'Tab', 'ArrowLeft', 'ArrowRight', 'Delete'].includes(e.key)) {
+            e.preventDefault();
+          }
+        });
+
+        inp.addEventListener('paste', e => {
+          e.preventDefault();
+          const pasted = (e.clipboardData || window.clipboardData)
+            .getData('text').replace(/\D/g, '').slice(0, 6);
+          fresh.forEach((d, idx) => {
+            d.value = pasted[idx] || '';
+            d.classList.toggle('filled', !!d.value);
+          });
+          const lastFilled = Math.min(pasted.length, 5);
+          fresh[lastFilled].focus();
+          document.getElementById('otp-verify-btn').disabled =
+            pasted.length !== 6;
+        });
+      });
+    }
+
+    // ── Public API ─────────────────────────────────────────────
+    return {
+
+      // openModal — call this after OTP is sent by the registration page
+      openModal(email, onVerified) {
+        _email = email;
+        _onVerified = onVerified || null;
+
+        document.getElementById('otp-email-label').textContent = email;
+        document.getElementById('otp-overlay').style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+
+        // Reset UI
+        _clearStatus();
+        _initInputs();
+        document.querySelector('.otp-timer-row').style.display = '';
+        document.getElementById('otp-timer-expired').style.display = 'none';
+        document.getElementById('otp-countdown').textContent = '10:00';
+        document.getElementById('otp-countdown').style.color = '';
+
+        _startExpireCountdown(600);
+        _startResendCooldown();
+
+        setTimeout(() => {
+          const first = document.querySelector('.otp-d');
+          if (first) first.focus();
+        }, 200);
+      },
+
+      // showDevOtp — called by register page when server returns dev_otp
+      showDevOtp(otp) {
+        const banner = document.getElementById('otp-dev-banner');
+        const code = document.getElementById('otp-dev-code');
+        if (banner && code) {
+          code.textContent = otp;
+          banner.style.display = 'block';
+        }
+      },
+
+      close() {
+        document.getElementById('otp-overlay').style.display = 'none';
+        document.body.style.overflow = '';
+        clearInterval(_countdown);
+        clearInterval(_resendTick);
+        const banner = document.getElementById('otp-dev-banner');
+        if (banner) banner.style.display = 'none';
+      },
+
+      async _verify() {
+        const code = _getCode();
+        if (code.length !== 6) return;
+
+        const btn = document.getElementById('otp-verify-btn');
+        btn.disabled = true;
+        btn.textContent = 'Verifying…';
+        btn.classList.add('loading');
+        _clearStatus();
+
+        try {
+          const res = await fetch(
+            `${API}/auth/email-otp/verify`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: _email, otp: code }),
+            }
+          );
+          const data = await res.json().catch(() => ({}));
+
+          if (!res.ok) {
+            throw new Error(data.detail || data.message || 'Incorrect code');
+          }
+
+          // Success
+          document.querySelectorAll('.otp-d').forEach(d => {
+            d.className = 'otp-d correct';
+          });
+          _setStatus('✅ Email verified!', 'success');
+          clearInterval(_countdown);
+
+          setTimeout(() => {
+            EmailOTP.close();
+            if (_onVerified) _onVerified(data);
+          }, 900);
+
+        } catch (err) {
+          document.querySelectorAll('.otp-d').forEach(d => {
+            d.classList.add('wrong');
+          });
+          _setStatus(err.message || 'Incorrect code. Try again.', 'error');
+          btn.disabled = false;
+          btn.textContent = 'Verify Email';
+          btn.classList.remove('loading');
+        }
+      },
+
+      async _resend() {
+        const btn = document.getElementById('otp-resend-btn');
+        btn.disabled = true;
+        btn.textContent = 'Sending…';
+
+        // Hide dev banner while resending
+        const banner = document.getElementById('otp-dev-banner');
+        if (banner) banner.style.display = 'none';
+
+        try {
+          const res = await fetch(
+            `${API}/auth/email-otp/send`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: _email }),
+            }
+          );
+          const data = await res.json().catch(() => ({}));
+
+          if (!res.ok) throw new Error(data.detail || 'Could not resend');
+
+          // Show new dev OTP if returned
+          if (data.dev_otp) {
+            EmailOTP.showDevOtp(data.dev_otp);
+            console.log(
+              `%c[DEV] New OTP = ${data.dev_otp}`,
+              'background:#D4500A;color:#fff;padding:4px 10px;border-radius:4px;font-size:14px'
+            );
+          }
+
+          _initInputs();
+          _clearStatus();
+          _setStatus('New code sent! Check your email or terminal.', 'success');
+
+          // Reset countdown
+          document.querySelector('.otp-timer-row').style.display = '';
+          document.getElementById('otp-timer-expired').style.display = 'none';
+          document.getElementById('otp-countdown').style.color = '';
+          _startExpireCountdown(600);
+          _startResendCooldown();
+
+          setTimeout(_clearStatus, 3000);
+
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = 'Resend code';
+          _setStatus(err.message || 'Could not resend. Try again.', 'error');
+        }
+      },
+    };
+
+  })();
+</script>

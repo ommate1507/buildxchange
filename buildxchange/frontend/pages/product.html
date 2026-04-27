@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Product — BuildXchange</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+</head>
+<body>
+<div id="navbar-wrap"></div>
+
+<main>
+  <div class="container" style="padding-top:24px;padding-bottom:48px">
+
+    <!-- Breadcrumb -->
+    <nav style="font-size:12px;color:var(--ink-3);margin-bottom:18px">
+      <a href="/index.html">Home</a> / <a href="/pages/listings.html">Listings</a> / <span id="bc-name">Loading…</span>
+    </nav>
+
+    <!-- Product Detail Layout -->
+    <div class="product-detail-layout" id="product-detail">
+      <!-- Populated by JS -->
+      <div style="text-align:center;padding:60px;color:var(--ink-3);width:100%">Loading product…</div>
+    </div>
+
+    <!-- Specs & Description -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:28px" id="product-specs-area"></div>
+
+    <!-- AI Alternatives -->
+    <section style="margin-top:32px" id="ai-section" class="hidden">
+      <div class="ai-banner" style="margin-bottom:16px">
+        <div class="ai-icon">🤖</div>
+        <div class="ai-text">
+          <div class="title" id="ai-suggestion-title">Better option found</div>
+          <div class="sub"   id="ai-suggestion-sub">Checking alternatives…</div>
+        </div>
+      </div>
+      <h3 style="margin-bottom:14px;font-size:15px">Alternative Listings</h3>
+      <div class="products-grid" id="alternatives-grid"></div>
+    </section>
+
+    <!-- Seller Info -->
+    <section style="margin-top:32px" id="seller-section" class="hidden">
+      <h3 style="margin-bottom:14px;font-size:15px">About the Seller</h3>
+      <div class="card card-padded" id="seller-card"></div>
+    </section>
+
+    <!-- Map: Seller Location -->
+    <section style="margin-top:28px">
+      <h3 style="margin-bottom:12px;font-size:15px">Seller Location</h3>
+      <div class="map-container" id="seller-map">📍 Location map loads here</div>
+    </section>
+
+  </div>
+</main>
+<div id="footer-wrap"></div>
+
+<script src="../assets/js/utils.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/cart.js"></script>
+<script>
+  let listing = null;
+  let selectedQty = 1;
+
+  async function loadProduct() {
+    const id = Params.get('id');
+    if (!id) { window.location.href = '/pages/listings.html'; return; }
+
+    try {
+      const res = await API.listings.getOne(id);
+      listing = res.data || res;
+      renderProduct(listing);
+      loadAIRecommendations(listing.id);
+      renderSellerCard(listing);
+      if (listing.lat && listing.lng) initSellerMap(listing);
+    } catch(e) {
+      document.getElementById('product-detail').innerHTML =
+        `<div style="padding:60px;text-align:center;color:var(--ink-3)">Product not found. <a href="/pages/listings.html" class="btn btn-primary btn-sm">Browse listings</a></div>`;
+    }
+  }
+
+  function renderProduct(l) {
+    document.title = `${l.name} — BuildXchange`;
+    document.getElementById('bc-name').textContent = l.name;
+
+    const isSurplus  = l.condition === 'surplus';
+    const savePercent = l.market_price ? Math.round((1 - l.price / l.market_price) * 100) : null;
+
+    document.getElementById('product-detail').innerHTML = `
+      <!-- Gallery -->
+      <div class="product-gallery">
+        <div class="main-img" id="main-img">
+          ${l.image_urls?.length
+            ? `<img src="${l.image_urls[0]}" alt="${l.name}">`
+            : `<span style="font-size:80px">${l.category_icon || '🏗️'}</span>`}
+        </div>
+        <div class="thumb-row">
+          ${(l.image_urls || []).slice(0, 4).map((url, i) => `
+            <div class="thumb ${i===0?'active':''}" onclick="switchImg('${url}', this)">
+              <img src="${url}" alt="" style="width:100%;height:100%;object-fit:cover">
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <!-- Info -->
+      <div class="product-info">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span class="badge ${isSurplus?'badge-surplus':'badge-new'}">${isSurplus?'Surplus':'New'}</span>
+          <span class="text-xs text-muted">${l.category || ''}</span>
+        </div>
+        <h1 style="margin-bottom:6px">${l.name}</h1>
+        <div class="rating" style="margin-bottom:14px">
+          <span>⭐ ${l.seller_rating || '4.5'}</span>
+          <span style="color:var(--ink-4)">•</span>
+          <span>${l.seller_name}</span>
+          <span style="color:var(--ink-4)">•</span>
+          <span>📍 ${Fmt.distance(l.distance_km || 0)}</span>
+        </div>
+
+        <div style="margin-bottom:16px">
+          <span class="big-price">${Fmt.currency(l.price)}</span>
+          <span class="per-unit">/${l.unit}</span>
+          ${savePercent > 0 ? `<span class="badge badge-surplus" style="margin-left:8px">Save ${savePercent}%</span>` : ''}
+        </div>
+
+        ${savePercent > 0 ? `<div class="alert alert-success" style="margin-bottom:16px">
+          💰 You save ${Fmt.currency(l.market_price - l.price)} per ${l.unit} compared to market price
+        </div>` : ''}
+
+        <!-- Quantity selector -->
+        <div class="form-group" style="margin-bottom:16px">
+          <label class="form-label">Quantity (max ${Fmt.number(l.quantity)} ${l.unit})</label>
+          <div style="display:flex;align-items:center;gap:10px">
+            <button class="btn btn-outline" onclick="changeQty(-1)">−</button>
+            <input type="number" id="qty-input" class="form-control" value="1" min="1" max="${l.quantity}"
+              style="width:80px;text-align:center" oninput="updateQtyDisplay()">
+            <button class="btn btn-outline" onclick="changeQty(1)">+</button>
+            <span class="text-muted text-sm">${l.unit}</span>
+          </div>
+        </div>
+
+        <!-- Delivery estimate -->
+        <div class="card card-padded card-sm" style="margin-bottom:18px">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div>
+              <div style="font-size:12px;font-weight:500;color:var(--ink)">Estimated Delivery Cost</div>
+              <div style="font-size:11px;color:var(--ink-3);margin-top:2px">Based on ${Fmt.distance(l.distance_km || 0)} distance</div>
+            </div>
+            <div style="font-family:var(--font-display);font-size:16px;font-weight:700;color:var(--ink)" id="delivery-cost">
+              ${Fmt.currency(l.delivery_cost || 0)}
+            </div>
+          </div>
+        </div>
+
+        <!-- Total -->
+        <div style="background:var(--surface);border-radius:var(--r-md);padding:14px;margin-bottom:18px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2);margin-bottom:6px">
+            <span>Material cost</span><span id="material-total">${Fmt.currency(l.price)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2);margin-bottom:8px">
+            <span>Delivery</span><span>${Fmt.currency(l.delivery_cost || 0)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-family:var(--font-display);font-size:17px;font-weight:700;color:var(--ink)">
+            <span>Total</span><span id="grand-total">${Fmt.currency(l.price + (l.delivery_cost || 0))}</span>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-outline btn-lg" style="flex:1" onclick="addToCartNow()">🛒 Add to Cart</button>
+          <button class="btn btn-primary btn-lg" style="flex:1" onclick="buyNow()">Buy Now</button>
+        </div>
+
+        <div style="display:flex;gap:16px;margin-top:14px;font-size:12px;color:var(--ink-3)">
+          <span>✅ Verified seller</span>
+          <span>🔒 Secure payment</span>
+          <span>📦 GST invoice</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function switchImg(url, thumbEl) {
+    document.getElementById('main-img').innerHTML = `<img src="${url}" alt="">`;
+    document.querySelectorAll('.thumb').forEach(t => t.classList.remove('active'));
+    thumbEl.classList.add('active');
+  }
+
+  function changeQty(delta) {
+    const input = document.getElementById('qty-input');
+    const max   = parseInt(input.max);
+    const newVal = Math.min(Math.max(1, parseInt(input.value) + delta), max);
+    input.value = newVal;
+    updateQtyDisplay();
+  }
+
+  function updateQtyDisplay() {
+    if (!listing) return;
+    const qty = parseInt(document.getElementById('qty-input').value) || 1;
+    selectedQty = qty;
+    document.getElementById('material-total').textContent = Fmt.currency(listing.price * qty);
+    document.getElementById('grand-total').textContent = Fmt.currency(listing.price * qty + (listing.delivery_cost || 0));
+  }
+
+  function addToCartNow() {
+    if (!listing) return;
+    Cart.addItem(listing, selectedQty);
+  }
+
+  function buyNow() {
+    if (!listing) { return; }
+    Cart.addItem(listing, selectedQty);
+    window.location.href = '/pages/checkout.html';
+  }
+
+  async function loadAIRecommendations(listingId) {
+    try {
+      const res = await API.ai.recommend(listingId, '');
+      const alts = res.data || [];
+      if (!alts.length) return;
+      document.getElementById('ai-section').classList.remove('hidden');
+      const best = alts[0];
+      document.getElementById('ai-suggestion-title').textContent = `Better option found — save ${Fmt.currency(best.savings || 0)} on delivery`;
+      document.getElementById('ai-suggestion-sub').textContent = `${best.name} available ${Fmt.distance(best.distance_km || 0)} away at ${Fmt.currency(best.price)}/${best.unit}`;
+      document.getElementById('alternatives-grid').innerHTML = alts.slice(0, 3).map(renderProductCard).join('');
+    } catch(e) { /* AI optional */ }
+  }
+
+  function renderSellerCard(l) {
+    document.getElementById('seller-section').classList.remove('hidden');
+    document.getElementById('seller-card').innerHTML = `
+      <div style="display:flex;align-items:center;gap:14px">
+        <div style="width:48px;height:48px;border-radius:12px;background:var(--orange-lt);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:18px;font-weight:700;color:var(--orange)">
+          ${(l.seller_name || 'S')[0]}
+        </div>
+        <div>
+          <div style="font-size:15px;font-weight:600;color:var(--ink)">${l.seller_name || 'Seller'}</div>
+          <div style="font-size:12px;color:var(--ink-3)">${l.seller_type === 'surplus_seller' ? 'Construction Site' : 'Verified Supplier'} • ⭐ ${l.seller_rating || '4.5'} rating</div>
+        </div>
+        <div style="margin-left:auto">
+          <button class="btn btn-outline btn-sm">Contact Seller</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:20px;margin-top:16px;padding-top:14px;border-top:0.5px solid var(--border);font-size:13px;color:var(--ink-2)">
+        <span>📦 ${l.seller_total_sold || 0}+ orders</span>
+        <span>📍 ${l.seller_city || 'Pune'}</span>
+        <span>✅ KYC verified</span>
+      </div>`;
+  }
+
+  function initSellerMap(l) {
+    // Map will initialize via Google Maps callback
+    window._sellerLocation = { lat: parseFloat(l.lat), lng: parseFloat(l.lng) };
+  }
+
+  window.initMap = function() {
+    if (window._sellerLocation && typeof google !== 'undefined') {
+      Maps.initPicker = null; // not using picker here
+      const el = document.getElementById('seller-map');
+      const map = new google.maps.Map(el, { zoom: 14, center: window._sellerLocation });
+      new google.maps.Marker({ position: window._sellerLocation, map });
+    }
+  };
+
+  function addToCartFromCard(id) {
+    Cart.addItem({ id, price: 0, name: 'Item', unit: 'unit', quantity: 999 }, 1);
+  }
+
+  loadComponent('#navbar-wrap', '../components/navbar.html');
+  loadComponent('#footer-wrap', '../components/footer.html');
+  loadProduct();
+</script>
+<!-- Google Maps — replace YOUR_KEY -->
+<script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyC7A04ogcRl3gUgxoq4LRlMn0AlO0Cm5DE&callback=initMap" async defer></script>
+</body>
+</html>
+
+
+

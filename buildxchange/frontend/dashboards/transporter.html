@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transporter Dashboard — BuildXchange</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+</head>
+<body>
+<div id="navbar-wrap"></div>
+
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-user flex gap-2" style="padding:12px 14px;border-bottom:1px solid var(--border);margin-bottom:6px">
+      <div class="sidebar-avatar" id="t-avatar"
+        style="background:var(--info-light);color:var(--info)">T</div>
+      <div>
+        <div class="sidebar-user-name" id="t-name">Loading…</div>
+        <div class="sidebar-user-role" id="t-vehicle">—</div>
+      </div>
+    </div>
+    <a class="sidebar-item active" onclick="showSection('requests',this)" href="#">
+      <span class="icon">📋</span>Available Jobs
+      <span class="sidebar-badge" id="jobs-badge" style="display:none">0</span>
+    </a>
+    <a class="sidebar-item" onclick="showSection('active',this)" href="#">
+      <span class="icon">🛣️</span>Active Deliveries
+    </a>
+    <a class="sidebar-item" onclick="showSection('history',this)" href="#">
+      <span class="icon">✅</span>Completed
+    </a>
+    <a class="sidebar-item" onclick="showSection('earnings',this)" href="#">
+      <span class="icon">💰</span>Earnings
+    </a>
+    <div class="sidebar-section-label">Account</div>
+    <a class="sidebar-item" onclick="showSection('profile',this)" href="#">
+      <span class="icon">👤</span>Vehicle & Profile
+    </a>
+    <a class="sidebar-item" onclick="Auth.logout()" href="#">
+      <span class="icon">🚪</span>Logout
+    </a>
+  </aside>
+
+  <main class="main-content">
+
+    <!-- Available Jobs -->
+    <section id="section-requests">
+      <div class="page-header">
+        <div><h2>Available Delivery Jobs</h2><p>New jobs near your location</p></div>
+        <button class="btn btn-outline btn-sm" onclick="loadRequests()">↻ Refresh</button>
+      </div>
+      <div id="requests-container">
+        <div class="skeleton" style="height:150px;border-radius:12px;margin-bottom:12px"></div>
+        <div class="skeleton" style="height:150px;border-radius:12px;margin-bottom:12px"></div>
+      </div>
+    </section>
+
+    <!-- Active Deliveries -->
+    <section id="section-active" style="display:none">
+      <div class="page-header"><div><h2>Active Deliveries</h2></div></div>
+      <div id="active-container">
+        <div class="skeleton" style="height:140px;border-radius:12px"></div>
+      </div>
+    </section>
+
+    <!-- History -->
+    <section id="section-history" style="display:none">
+      <div class="page-header"><div><h2>Completed Deliveries</h2></div></div>
+      <div class="table-container card">
+        <table>
+          <thead>
+            <tr><th>Order</th><th>Route</th><th>Distance</th><th>Earning</th><th>Date</th></tr>
+          </thead>
+          <tbody id="history-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Earnings -->
+    <section id="section-earnings" style="display:none">
+      <div class="page-header"><div><h2>Earnings</h2></div></div>
+      <div class="stats-grid">
+        <div class="stat-card card"><div class="label">This Week</div><div class="value" id="earn-week">—</div></div>
+        <div class="stat-card card"><div class="label">This Month</div><div class="value" id="earn-month">—</div></div>
+        <div class="stat-card card"><div class="label">Total Deliveries</div><div class="value" id="earn-count">—</div></div>
+        <div class="stat-card card"><div class="label">Avg. Per Trip</div><div class="value" id="earn-avg">—</div></div>
+      </div>
+      <div class="card card-body" style="margin-top:16px">
+        <div style="font-size:13px;font-weight:500;margin-bottom:12px">Payment History</div>
+        <div id="payment-history"></div>
+      </div>
+    </section>
+
+    <!-- Profile -->
+    <section id="section-profile" style="display:none">
+      <div class="page-header"><div><h2>Vehicle &amp; Profile</h2></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div class="card card-body">
+          <h3 style="font-size:14px;margin-bottom:14px">Personal Info</h3>
+          <form onsubmit="handleSaveProfile(event)">
+            <div class="form-group"><label class="form-label">Name</label><input type="text" id="tp-name" class="form-control"></div>
+            <div class="form-group"><label class="form-label">Phone</label><input type="tel" id="tp-phone" class="form-control"></div>
+            <div class="form-group"><label class="form-label">Email</label><input type="email" id="tp-email" class="form-control" disabled></div>
+            <button type="submit" class="btn btn-primary">Save</button>
+          </form>
+        </div>
+        <div class="card card-body">
+          <h3 style="font-size:14px;margin-bottom:14px">Vehicle Details</h3>
+          <div class="form-group">
+            <label class="form-label">Vehicle Number</label>
+            <div id="vehicle-num" class="form-control" style="background:var(--gray-50);cursor:default">
+              —
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Vehicle Type</label>
+            <div id="vehicle-type-display" class="form-control"
+              style="background:var(--gray-50);cursor:default">—</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Availability</label>
+            <div class="flex gap-2">
+              <button class="btn btn-success btn-sm"
+                onclick="setAvailability(true)">Set Available</button>
+              <button class="btn btn-outline btn-sm"
+                onclick="setAvailability(false)">Set Unavailable</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="../assets/js/utils.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/api.js"></script>
+<script>
+Auth.requireAuth(['transporter']);
+const user = Auth.getUser();
+if (user) {
+  document.getElementById('t-name').textContent    = user.name || 'Transporter';
+  document.getElementById('t-avatar').textContent  = (user.name || 'T')[0].toUpperCase();
+  document.getElementById('t-vehicle').textContent = user.vehicle_number || 'Vehicle not set';
+}
+
+function showSection(name, el) {
+  document.querySelectorAll('section[id^="section-"]').forEach(s => s.style.display = 'none');
+  document.getElementById(`section-${name}`).style.display = '';
+  document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+  if (el) el.classList.add('active');
+  if (name === 'requests') loadRequests();
+  if (name === 'active')   loadActiveDeliveries();
+  if (name === 'history')  loadHistory();
+  if (name === 'earnings') loadEarnings();
+  if (name === 'profile')  loadProfile();
+}
+
+// ── Available Jobs ────────────────────────────────────────────
+async function loadRequests() {
+  const container = document.getElementById('requests-container');
+  try {
+    const res      = await API.transport.getRequests();
+    const requests = res.data || [];
+
+    const badge = document.getElementById('jobs-badge');
+    if (requests.length) {
+      badge.style.display = 'inline-flex';
+      badge.textContent   = requests.length;
+    } else {
+      badge.style.display = 'none';
+    }
+
+    if (!requests.length) {
+      container.innerHTML = `
+        <div class="card card-body" style="text-align:center;padding:48px;color:var(--text-muted)">
+          <div style="font-size:40px;margin-bottom:12px">🚛</div>
+          <p>No delivery jobs available right now.</p>
+          <button class="btn btn-outline btn-sm" style="margin-top:12px"
+            onclick="loadRequests()">↻ Refresh</button>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = requests.map(r => `
+      <div class="card card-body" style="margin-bottom:12px">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;
+                    margin-bottom:14px">
+          <div>
+            <div class="text-sm font-semibold">
+              Order #${r.order_id.slice(0,8).toUpperCase()}
+            </div>
+            <div class="text-xs text-muted">
+              Posted ${Fmt.dateTime(r.created_at)}
+            </div>
+          </div>
+          <div style="font-family:var(--font-display);font-size:22px;font-weight:700;
+                      color:var(--green)">${Fmt.currency(r.charge)}</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+          <div style="background:var(--gray-50);padding:10px;border-radius:var(--radius-md)">
+            <div class="text-xs text-muted" style="margin-bottom:3px">PICKUP</div>
+            <div class="text-sm font-medium">📍 ${r.pickup_address}</div>
+          </div>
+          <div style="background:var(--gray-50);padding:10px;border-radius:var(--radius-md)">
+            <div class="text-xs text-muted" style="margin-bottom:3px">DROP</div>
+            <div class="text-sm font-medium">📍 ${r.drop_address}</div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:16px;font-size:12px;color:var(--text-secondary);
+                    margin-bottom:14px">
+          ${r.distance_km ? `<span>📏 ${r.distance_km} km</span>` : ''}
+          ${r.weight_kg   ? `<span>⚖️ ${Fmt.weight(r.weight_kg)}</span>` : ''}
+          ${r.est_hours   ? `<span>🕐 ~${r.est_hours}h</span>` : ''}
+          ${r.order_total ? `<span>💰 Order: ${Fmt.currency(r.order_total)}</span>` : ''}
+        </div>
+
+        <div class="flex gap-2">
+          <button class="btn btn-primary" style="flex:1"
+            onclick="acceptDelivery('${r.id}', this)">
+            Accept Delivery
+          </button>
+        </div>
+      </div>`).join('');
+  } catch(e) {
+    container.innerHTML = `
+      <div style="text-align:center;padding:40px;color:var(--text-muted)">
+        <p>Could not load requests.</p>
+        <button class="btn btn-primary btn-sm" style="margin-top:12px"
+          onclick="loadRequests()">Retry</button>
+      </div>`;
+  }
+}
+
+async function acceptDelivery(id, btn) {
+  btn.classList.add('loading');
+  btn.disabled = true;
+  try {
+    await API.transport.acceptDelivery(id);
+    Toast.show('Delivery accepted!', 'success');
+    loadRequests();
+  } catch(e) {
+    Toast.show(e.message || 'Could not accept delivery', 'error');
+    btn.classList.remove('loading');
+    btn.disabled = false;
+  }
+}
+
+// ── Active Deliveries ─────────────────────────────────────────
+async function loadActiveDeliveries() {
+  const container = document.getElementById('active-container');
+  try {
+    const res        = await API.transport.getMyDeliveries();
+    const active     = (res.data || []).filter(d => d.status !== 'delivered');
+
+    if (!active.length) {
+      container.innerHTML = `
+        <div class="card card-body" style="text-align:center;padding:40px;
+                                          color:var(--text-muted)">
+          No active deliveries.
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = active.map(d => `
+      <div class="card card-body" style="margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:12px">
+          <div class="text-sm font-semibold">
+            Order #${d.order_id.slice(0,8).toUpperCase()}
+          </div>
+          <span class="badge badge-pending">${d.status.replace('_', ' ')}</span>
+        </div>
+        <div class="text-sm text-muted" style="margin-bottom:12px">
+          ${d.pickup_address} → ${d.drop_address}
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-primary btn-sm"
+            onclick="markStatus('${d.id}', 'delivered', this)">
+            ✅ Mark Delivered
+          </button>
+          ${d.status === 'assigned'
+            ? `<button class="btn btn-outline btn-sm"
+                 onclick="markStatus('${d.id}', 'in_transit', this)">
+                 🚛 Mark In Transit
+               </button>` : ''}
+        </div>
+      </div>`).join('');
+  } catch(e) { Toast.show('Could not load active deliveries', 'error'); }
+}
+
+async function markStatus(id, status, btn) {
+  btn.classList.add('loading');
+  btn.disabled = true;
+  try {
+    await API.transport.updateStatus(id, status);
+    Toast.show(`Marked as ${status.replace('_', ' ')}!`, 'success');
+    loadActiveDeliveries();
+  } catch(e) {
+    Toast.show(e.message || 'Update failed', 'error');
+    btn.classList.remove('loading');
+    btn.disabled = false;
+  }
+}
+
+// ── History ───────────────────────────────────────────────────
+async function loadHistory() {
+  const tbody = document.getElementById('history-tbody');
+  try {
+    const res       = await API.transport.getMyDeliveries();
+    const completed = (res.data || []).filter(d => d.status === 'delivered');
+
+    if (!completed.length) {
+      tbody.innerHTML = `
+        <tr><td colspan="5" style="text-align:center;padding:32px;color:var(--text-muted)">
+          No completed deliveries yet.
+        </td></tr>`;
+      return;
+    }
+    tbody.innerHTML = completed.map(d => `
+      <tr>
+        <td><code style="font-size:11px">#${d.order_id.slice(0,8).toUpperCase()}</code></td>
+        <td class="text-sm text-muted" style="max-width:200px;overflow:hidden;
+            text-overflow:ellipsis;white-space:nowrap">
+          ${d.pickup_address?.slice(0,20)}… → ${d.drop_address?.slice(0,20)}…
+        </td>
+        <td>${d.distance_km ? d.distance_km + ' km' : '—'}</td>
+        <td class="font-semibold" style="color:var(--green)">
+          ${Fmt.currency(d.charge)}
+        </td>
+        <td class="text-sm text-muted">
+          ${Fmt.date(d.completed_at || d.created_at)}
+        </td>
+      </tr>`).join('');
+  } catch(e) { Toast.show('Could not load history', 'error'); }
+}
+
+// ── Earnings ──────────────────────────────────────────────────
+async function loadEarnings() {
+  try {
+    const res       = await API.transport.getMyDeliveries();
+    const deliveries = res.data || [];
+    const completed  = deliveries.filter(d => d.status === 'delivered');
+
+    const now       = new Date();
+    const weekAgo   = new Date(now - 7  * 86400000);
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const weekTotal  = completed
+      .filter(d => new Date(d.completed_at) > weekAgo)
+      .reduce((s, d) => s + d.charge, 0);
+    const monthTotal = completed
+      .filter(d => new Date(d.completed_at) > monthStart)
+      .reduce((s, d) => s + d.charge, 0);
+    const avg = completed.length
+      ? monthTotal / Math.max(1, completed.filter(d => new Date(d.completed_at) > monthStart).length)
+      : 0;
+
+    document.getElementById('earn-week').textContent  = Fmt.currency(weekTotal);
+    document.getElementById('earn-month').textContent = Fmt.currency(monthTotal);
+    document.getElementById('earn-count').textContent = completed.length;
+    document.getElementById('earn-avg').textContent   = Fmt.currency(avg);
+
+    document.getElementById('payment-history').innerHTML = completed.slice(0, 10).map(d => `
+      <div style="display:flex;justify-content:space-between;align-items:center;
+                  padding:10px 0;border-bottom:1px solid var(--border)">
+        <div>
+          <div class="text-sm font-medium">
+            Order #${d.order_id.slice(0,8).toUpperCase()}
+          </div>
+          <div class="text-xs text-muted">
+            ${d.distance_km ? d.distance_km + ' km · ' : ''}
+            ${Fmt.date(d.completed_at || d.created_at)}
+          </div>
+        </div>
+        <div class="text-sm font-semibold" style="color:var(--green)">
+          ${Fmt.currency(d.charge)}
+        </div>
+      </div>`).join('') || '<p class="text-sm text-muted">No earnings yet.</p>';
+  } catch(e) { Toast.show('Could not load earnings', 'error'); }
+}
+
+// ── Profile ───────────────────────────────────────────────────
+async function loadProfile() {
+  try {
+    const u = await API.auth.me();
+    document.getElementById('tp-name').value   = u.name  || '';
+    document.getElementById('tp-phone').value  = u.phone || '';
+    document.getElementById('tp-email').value  = u.email || '';
+    document.getElementById('vehicle-num').textContent         = u.vehicle_number || '—';
+    document.getElementById('vehicle-type-display').textContent = u.vehicle_type?.replace('_',' ') || '—';
+  } catch(e) {}
+}
+
+async function handleSaveProfile(e) {
+  e.preventDefault();
+  try {
+    await API.auth.updateMe({
+      name:  document.getElementById('tp-name').value,
+      phone: document.getElementById('tp-phone').value,
+    });
+    Toast.show('Profile saved!', 'success');
+  } catch(err) { Toast.show(err.message || 'Save failed', 'error'); }
+}
+
+async function setAvailability(available) {
+  try {
+    await API.transport.setAvailability(available);
+    Toast.show(
+      available ? 'You are now available for deliveries' : 'You are now unavailable',
+      available ? 'success' : 'error'
+    );
+  } catch(e) { Toast.show('Could not update availability', 'error'); }
+}
+
+// ── Init ──────────────────────────────────────────────────────
+loadComponent('#navbar-wrap', '../components/navbar.html');
+loadRequests();
+</script>
+</body>
+</html>
+
+
+

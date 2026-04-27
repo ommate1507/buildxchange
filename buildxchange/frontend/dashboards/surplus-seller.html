@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Site Manager Dashboard — BuildXchange</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+</head>
+<body>
+<div id="navbar-wrap"></div>
+
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-user flex gap-2" style="padding:12px 14px;border-bottom:1px solid var(--border);margin-bottom:6px">
+      <div class="sidebar-avatar" id="ss-avatar">S</div>
+      <div>
+        <div class="sidebar-user-name" id="ss-name">Loading…</div>
+        <div class="sidebar-user-role">Site Manager</div>
+      </div>
+    </div>
+    <a class="sidebar-item active" onclick="showSection('overview',this)" href="#">
+      <span class="icon">📊</span>Dashboard
+    </a>
+    <a class="sidebar-item" onclick="showSection('upload',this)" href="#">
+      <span class="icon">📤</span>Upload Surplus
+    </a>
+    <a class="sidebar-item" onclick="showSection('listings',this)" href="#">
+      <span class="icon">📋</span>My Listings
+    </a>
+    <a class="sidebar-item" onclick="showSection('orders',this)" href="#">
+      <span class="icon">🛒</span>Orders Received
+    </a>
+    <div class="sidebar-section-label">Account</div>
+    <a class="sidebar-item" onclick="Auth.logout()" href="#">
+      <span class="icon">🚪</span>Logout
+    </a>
+  </aside>
+
+  <main class="main-content">
+
+    <!-- Overview -->
+    <section id="section-overview">
+      <div class="page-header">
+        <div><h2>Site Manager Dashboard</h2><p id="ss-site">—</p></div>
+        <button class="btn btn-primary"
+          onclick="showSection('upload', document.querySelector('[onclick*=upload]'))">
+          + Upload Surplus
+        </button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card card"><div class="label">Surplus Listed</div><div class="value" id="ss-listed">—</div><div class="change up">Active listings</div></div>
+        <div class="stat-card card"><div class="label">Revenue Earned</div><div class="value" id="ss-revenue">—</div><div class="change up">From surplus sales</div></div>
+        <div class="stat-card card"><div class="label">Total Quantity</div><div class="value" id="ss-qty">—</div><div class="change up">Units listed</div></div>
+        <div class="stat-card card"><div class="label">Pending Orders</div><div class="value" id="ss-pending">—</div></div>
+      </div>
+
+      <!-- Active listings cards -->
+      <h3 style="font-size:15px;margin-bottom:14px">Active Surplus Listings</h3>
+      <div id="surplus-cards"
+        style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px">
+        <div class="skeleton" style="height:160px;border-radius:12px"></div>
+        <div class="skeleton" style="height:160px;border-radius:12px"></div>
+        <div class="skeleton" style="height:160px;border-radius:12px"></div>
+      </div>
+    </section>
+
+    <!-- Upload Surplus -->
+    <section id="section-upload" style="display:none">
+      <div class="page-header">
+        <div><h2>Upload Surplus Material</h2><p>List leftover materials from your site</p></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start">
+        <div class="card card-body">
+          <form id="surplus-form" onsubmit="handleUploadSurplus(event)">
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">Material Name <span class="required">*</span></label>
+                <input type="text" name="name" class="form-control"
+                  placeholder="e.g. OPC 53 Cement bags" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Category <span class="required">*</span></label>
+                <select name="category_id" id="ss-category-select" class="form-control" required>
+                  <option value="">Loading…</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">Quantity Available <span class="required">*</span></label>
+                <input type="number" name="quantity" class="form-control"
+                  placeholder="40" required min="1">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Unit <span class="required">*</span></label>
+                <select name="unit" class="form-control" required>
+                  <option value="bag">Bag</option>
+                  <option value="kg">Kg</option>
+                  <option value="ton">Ton</option>
+                  <option value="piece">Piece</option>
+                  <option value="meter">Meter</option>
+                  <option value="sqft">Sq. Ft.</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">Asking Price (₹/unit) <span class="required">*</span></label>
+                <input type="number" name="price" class="form-control"
+                  placeholder="280" required min="1" step="0.01">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Market Price (₹) <span class="text-muted">(for savings badge)</span></label>
+                <input type="number" name="market_price" class="form-control"
+                  placeholder="400" min="1" step="0.01">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Material Condition <span class="required">*</span></label>
+              <select name="condition_detail" class="form-control">
+                <option value="surplus_good">Good condition — never used</option>
+                <option value="surplus_fair">Fair condition — lightly used</option>
+                <option value="surplus_damaged">Minor damage</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Description</label>
+              <textarea name="description" class="form-control" rows="3"
+                placeholder="Leftover from foundation work. Stored in dry shed. Bags are intact.">
+              </textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Photos (strongly recommended)</label>
+              <div class="upload-box" onclick="document.getElementById('ss-img').click()">
+                <div class="upload-icon">📷</div>
+                <p>Upload photos of the material</p>
+                <small>Clear photos sell 3× faster</small>
+              </div>
+              <input type="file" id="ss-img" multiple accept="image/*"
+                style="display:none" onchange="handleSurplusImages(this)">
+              <div id="ss-previews"
+                style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+            </div>
+            <input type="hidden" name="condition" value="surplus">
+            <button type="submit" class="btn btn-primary btn-full btn-lg"
+              id="upload-surplus-btn">
+              List Surplus Material
+            </button>
+          </form>
+        </div>
+
+        <div>
+          <div class="card card-body" style="margin-bottom:12px;border-left:3px solid var(--green)">
+            <div class="text-sm font-semibold" style="color:var(--green);margin-bottom:8px">
+              🌱 Your Impact
+            </div>
+            <p class="text-xs text-muted" style="line-height:1.8">
+              Every surplus material you list prevents it becoming construction waste.
+              <br><br>
+              Sellers on BuildXchange have collectively diverted <strong>240+ tonnes</strong> from landfills.
+            </p>
+          </div>
+          <div class="card card-body">
+            <div class="text-sm font-medium" style="margin-bottom:8px">Pricing Tips</div>
+            <div class="text-xs text-muted" style="line-height:1.8">
+              💡 Price surplus at 60–80% of market price<br>
+              💡 Set market price for the savings badge<br>
+              💡 Photos increase buyer inquiries by 3×
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- My Listings -->
+    <section id="section-listings" style="display:none">
+      <div class="page-header"><div><h2>My Surplus Listings</h2></div></div>
+      <div class="table-container card">
+        <table>
+          <thead>
+            <tr><th>Material</th><th>Qty</th><th>Price</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="surplus-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Orders Received -->
+    <section id="section-orders" style="display:none">
+      <div class="page-header"><div><h2>Orders Received</h2></div></div>
+      <div class="table-container card">
+        <table>
+          <thead>
+            <tr><th>Order</th><th>Buyer</th><th>Items</th><th>Amount</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody id="ss-orders-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="../assets/js/utils.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/api.js"></script>
+<script>
+Auth.requireAuth(['surplus_seller']);
+const user = Auth.getUser();
+if (user) {
+  document.getElementById('ss-name').textContent = user.name || 'Site Manager';
+  document.getElementById('ss-avatar').textContent = (user.name || 'S')[0].toUpperCase();
+  document.getElementById('ss-site').textContent  = user.site_name || 'Construction Site';
+}
+
+function showSection(name, el) {
+  document.querySelectorAll('section[id^="section-"]').forEach(s => s.style.display = 'none');
+  document.getElementById(`section-${name}`).style.display = '';
+  document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+  if (el) el.classList.add('active');
+  if (name === 'listings') loadSurplusListings();
+  if (name === 'orders')   loadSurplusOrders();
+}
+
+// ── Dashboard ─────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const [listingsRes, ordersRes] = await Promise.all([
+      API.listings.getMine(),
+      API.orders.getForSeller(),
+    ]);
+    const listings = listingsRes.data || [];
+    const orders   = ordersRes.data  || [];
+
+    const active   = listings.filter(l => l.is_active);
+    const revenue  = orders.filter(o => o.payment_status === 'paid')
+                           .reduce((s, o) => s + (o.total || 0), 0);
+    const totalQty = listings.reduce((s, l) => s + (l.quantity || 0), 0);
+    const pending  = orders.filter(o => o.status === 'pending').length;
+
+    document.getElementById('ss-listed').textContent  = active.length;
+    document.getElementById('ss-revenue').textContent = Fmt.currency(revenue);
+    document.getElementById('ss-qty').textContent     = Fmt.number(totalQty);
+    document.getElementById('ss-pending').textContent = pending;
+
+    renderSurplusCards(active.slice(0, 6));
+  } catch(e) { Toast.show('Could not load dashboard', 'error'); }
+}
+
+function renderSurplusCards(listings) {
+  const grid = document.getElementById('surplus-cards');
+  if (!listings.length) {
+    grid.innerHTML = `
+      <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-muted)">
+        <div style="font-size:36px;margin-bottom:10px">📦</div>
+        <p>No listings yet.</p>
+        <button class="btn btn-primary btn-sm" style="margin-top:12px"
+          onclick="showSection('upload', null)">
+          Upload your first surplus material
+        </button>
+      </div>`;
+    return;
+  }
+  grid.innerHTML = listings.map(l => `
+    <div class="card card-body">
+      <div style="font-size:24px;margin-bottom:8px">
+        ${l.image_urls && l.image_urls.length
+          ? `<img src="${l.image_urls[0]}"
+                  style="width:100%;height:80px;object-fit:cover;border-radius:6px">`
+          : (l.category_icon || '📦')}
+      </div>
+      <div class="text-sm font-semibold" style="margin-bottom:3px">${l.name}</div>
+      <div class="text-xs text-muted" style="margin-bottom:8px">
+        ${Fmt.number(l.quantity)} ${l.unit} remaining
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <span style="font-family:var(--font-display);font-size:16px;font-weight:700;
+                     color:var(--brand)">${Fmt.currency(l.price)}/${l.unit}</span>
+        <span class="badge ${l.is_active ? 'badge-active' : 'badge-sold'}">
+          ${l.is_active ? 'Active' : 'Inactive'}
+        </span>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn btn-outline btn-sm" style="flex:1"
+          onclick="editListing('${l.id}')">Edit</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--danger)"
+          onclick="deleteListing('${l.id}')">Delete</button>
+      </div>
+    </div>`).join('');
+}
+
+// ── Categories for form ──────────────────────────────────────
+async function loadCategoriesForForm() {
+  const sel = document.getElementById('ss-category-select');
+  try {
+    const res  = await API.categories.getAll();
+    sel.innerHTML = `<option value="">Select category</option>` +
+      (res.data || []).map(c =>
+        `<option value="${c.id}">${c.icon} ${c.name}</option>`
+      ).join('');
+  } catch(e) {
+    sel.innerHTML = '<option value="">Could not load categories</option>';
+  }
+}
+
+// ── Upload surplus ────────────────────────────────────────────
+let surplusImages = [];
+
+function handleSurplusImages(input) {
+  surplusImages = Array.from(input.files).slice(0, 6);
+  document.getElementById('ss-previews').innerHTML = surplusImages.map(f => {
+    const url = URL.createObjectURL(f);
+    return `<div style="width:68px;height:68px;border-radius:8px;overflow:hidden;
+                        border:1px solid var(--border)">
+      <img src="${url}" style="width:100%;height:100%;object-fit:cover">
+    </div>`;
+  }).join('');
+}
+
+async function handleUploadSurplus(e) {
+  e.preventDefault();
+  Form.setLoading('upload-surplus-btn', true);
+  try {
+    const data = Form.collect(e.target);
+    const res  = await API.listings.create(data);
+    const id   = res.id || res.data?.id;
+    if (surplusImages.length && id) {
+      await API.listings.uploadImages(id, surplusImages);
+    }
+    Toast.show('Surplus material listed!', 'success');
+    e.target.reset();
+    surplusImages = [];
+    document.getElementById('ss-previews').innerHTML = '';
+    showSection('listings', document.querySelector('[onclick*=listings]'));
+    loadDashboard();
+  } catch(err) {
+    Toast.show(err.message || 'Could not list material', 'error');
+  } finally {
+    Form.setLoading('upload-surplus-btn', false);
+  }
+}
+
+// ── My Listings ───────────────────────────────────────────────
+async function loadSurplusListings() {
+  const tbody = document.getElementById('surplus-tbody');
+  try {
+    const res  = await API.listings.getMine();
+    const rows = res.data || [];
+    if (!rows.length) {
+      tbody.innerHTML = `
+        <tr><td colspan="5" style="text-align:center;padding:32px;color:var(--text-muted)">
+          No listings yet.
+        </td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows.map(l => `
+      <tr>
+        <td>
+          <div class="text-sm font-medium">${l.name}</div>
+          <div class="text-xs text-muted">${l.category_name || ''}</div>
+        </td>
+        <td>${Fmt.number(l.quantity)} ${l.unit}</td>
+        <td>${Fmt.currency(l.price)}/${l.unit}</td>
+        <td>
+          <span class="badge ${l.is_active ? 'badge-active' : 'badge-sold'}">
+            ${l.is_active ? 'Active' : 'Inactive'}
+          </span>
+        </td>
+        <td style="display:flex;gap:6px">
+          <button class="btn btn-outline btn-sm"
+            onclick="editListing('${l.id}')">Edit</button>
+          <button class="btn btn-ghost btn-sm" style="color:var(--danger)"
+            onclick="deleteListing('${l.id}')">Delete</button>
+        </td>
+      </tr>`).join('');
+  } catch(e) { Toast.show('Could not load listings', 'error'); }
+}
+
+async function deleteListing(id) {
+  if (!confirm('Delete this listing?')) return;
+  try {
+    await API.listings.delete(id);
+    Toast.show('Deleted', 'success');
+    loadDashboard();
+    loadSurplusListings();
+  } catch(e) { Toast.show('Could not delete', 'error'); }
+}
+
+function editListing(id) {
+  window.location.href = `../pages/product.html?id=${id}&edit=1`;
+}
+
+// ── Orders Received ───────────────────────────────────────────
+async function loadSurplusOrders() {
+  const tbody = document.getElementById('ss-orders-tbody');
+  try {
+    const res    = await API.orders.getForSeller();
+    const orders = res.data || [];
+    if (!orders.length) {
+      tbody.innerHTML = `
+        <tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text-muted)">
+          No orders yet.
+        </td></tr>`;
+      return;
+    }
+    tbody.innerHTML = orders.map(o => `
+      <tr>
+        <td><code style="font-size:11px">#${o.id.slice(0,8).toUpperCase()}</code></td>
+        <td>${o.buyer_name || '—'}</td>
+        <td>${(o.items || []).length} item(s)</td>
+        <td><strong>${Fmt.currency(o.total)}</strong></td>
+        <td>
+          <span class="badge badge-${
+            o.status === 'delivered' ? 'active' :
+            o.status === 'pending'   ? 'pending' : 'info'
+          }">${o.status}</span>
+        </td>
+        <td>
+          <a href="../pages/track.html?id=${o.id}"
+             class="btn btn-outline btn-sm">View</a>
+        </td>
+      </tr>`).join('');
+  } catch(e) { Toast.show('Could not load orders', 'error'); }
+}
+
+// ── Init ──────────────────────────────────────────────────────
+loadComponent('#navbar-wrap', '../components/navbar.html');
+loadDashboard();
+loadCategoriesForForm();
+</script>
+</body>
+</html>
+
+
+

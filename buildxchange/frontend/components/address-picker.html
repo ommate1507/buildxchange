@@ -1,0 +1,255 @@
+<!-- ============================================================
+     BuildXchange — Address Picker Component
+     Usage: loadComponent('#ap-wrap', 'address-picker.html')
+            then call: AddressPicker.open({ title, onSelect })
+     ============================================================ -->
+<style>
+#ap-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px;animation:apFade .15s ease}
+@keyframes apFade{from{opacity:0}to{opacity:1}}
+#ap-modal{background:var(--card,#fff);border-radius:20px;width:100%;max-width:640px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+#ap-header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 14px;border-bottom:.5px solid var(--border,rgba(0,0,0,.1));flex-shrink:0}
+#ap-header h3{font-family:var(--font-display,'Syne',sans-serif);font-size:16px;font-weight:700;color:var(--ink,#0F1510);margin:0}
+#ap-close-btn{width:32px;height:32px;border:none;background:var(--surface,#F4F5F2);border-radius:8px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;color:var(--ink-2,#3D4840)}
+#ap-close-btn:hover{background:var(--surface-2,#ECEEE9)}
+#ap-search-wrap{padding:14px 20px 10px;flex-shrink:0;position:relative}
+#ap-search-box{width:100%;padding:10px 14px 10px 40px;border:.5px solid var(--border-md,rgba(0,0,0,.18));border-radius:10px;font-size:13px;font-family:var(--font-body,'DM Sans',sans-serif);color:var(--ink,#0F1510);background:var(--card,#fff);outline:none;transition:border-color .15s,box-shadow .15s}
+#ap-search-box:focus{border-color:#E8530A;box-shadow:0 0 0 3px rgba(232,83,10,.08)}
+#ap-search-icon{position:absolute;left:32px;top:50%;transform:translateY(-50%);color:var(--ink-3,#7A8580);pointer-events:none}
+#ap-map{flex:1;min-height:300px;background:var(--surface-2,#ECEEE9)}
+#ap-footer{padding:14px 20px;border-top:.5px solid var(--border,rgba(0,0,0,.1));flex-shrink:0;background:var(--surface,#F4F5F2)}
+#ap-selected-info{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}
+#ap-address-display .ap-addr-main{font-size:13px;font-weight:500;color:var(--ink,#0F1510);line-height:1.4}
+#ap-address-display .ap-addr-sub{font-size:11px;color:var(--ink-3,#7A8580);margin-top:2px}
+#ap-footer-btns{display:flex;gap:10px}
+#ap-use-btn{flex:1;padding:10px;background:#E8530A;border:none;border-radius:10px;color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font-body,'DM Sans',sans-serif);transition:background .15s}
+#ap-use-btn:hover{background:#B83D00}
+#ap-use-btn:disabled{background:var(--ink-4,#A8B2AE);cursor:not-allowed}
+#ap-locate-btn{padding:10px 14px;background:transparent;border:.5px solid var(--border-md,rgba(0,0,0,.18));border-radius:10px;font-size:12px;font-weight:500;cursor:pointer;color:var(--ink-2,#3D4840);font-family:var(--font-body,'DM Sans',sans-serif);white-space:nowrap;transition:background .15s}
+#ap-locate-btn:hover{background:var(--surface,#F4F5F2)}
+/* Autocomplete */
+.pac-container{border-radius:10px!important;border:.5px solid rgba(0,0,0,.12)!important;box-shadow:0 8px 24px rgba(0,0,0,.1)!important;font-family:var(--font-body,'DM Sans',sans-serif)!important;margin-top:4px!important;z-index:9100!important}
+.pac-item{padding:8px 14px!important;font-size:13px!important;cursor:pointer!important}
+.pac-item:hover,.pac-item-selected{background:#FFF0E8!important}
+.pac-icon{display:none!important}
+.pac-item-query{font-weight:500;color:#0F1510}
+/* Inline field button */
+.address-field-wrap{position:relative}
+.address-field-wrap .address-map-trigger{position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:4px 10px;background:#FFF0E8;border:none;border-radius:6px;font-size:11px;font-weight:600;color:#E8530A;cursor:pointer;transition:background .15s;white-space:nowrap;font-family:var(--font-body,'DM Sans',sans-serif)}
+.address-field-wrap .address-map-trigger:hover{background:#FFD9C2}
+.address-field-wrap .form-control{padding-right:86px}
+</style>
+
+<div id="ap-overlay" style="display:none">
+  <div id="ap-modal">
+    <div id="ap-header">
+      <h3 id="ap-title">Select Location</h3>
+      <button id="ap-close-btn" onclick="AddressPicker.close()">✕</button>
+    </div>
+    <div id="ap-search-wrap">
+      <svg id="ap-search-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+      </svg>
+      <input id="ap-search-box" type="text" placeholder="Search address, area, pincode…" autocomplete="off">
+    </div>
+    <div id="ap-map"></div>
+    <div id="ap-footer">
+      <div id="ap-selected-info">
+        <span style="font-size:20px;flex-shrink:0;margin-top:1px">📍</span>
+        <div id="ap-address-display">
+          <div class="ap-addr-main" id="ap-addr-main">Search or drag the pin to select location</div>
+          <div class="ap-addr-sub"  id="ap-addr-sub">Coordinates will appear here</div>
+        </div>
+      </div>
+      <div id="ap-footer-btns">
+        <button id="ap-locate-btn" onclick="AddressPicker.useMyLocation()">📡 Use My Location</button>
+        <button id="ap-use-btn"    onclick="AddressPicker.confirm()" disabled>Use This Location</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const AddressPicker = (() => {
+  let _map = null, _marker = null, _autocomplete = null, _geocoder = null;
+  let _onSelect = null, _selected = null;
+
+  function _initMap(lat, lng) {
+    if (typeof google === 'undefined') { setTimeout(() => _initMap(lat, lng), 400); return; }
+    const center = { lat, lng };
+    const mapEl  = document.getElementById('ap-map');
+
+    if (!_map) {
+      _map = new google.maps.Map(mapEl, {
+        zoom: 14, center,
+        mapTypeControl: false, streetViewControl: false, fullscreenControl: false,
+        styles: [{ featureType: 'poi.business', stylers: [{ visibility: 'off' }] }],
+      });
+
+      const svgPin = encodeURIComponent(
+        `<svg width="32" height="40" viewBox="0 0 32 40" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="16" cy="38" rx="6" ry="2.5" fill="rgba(0,0,0,0.15)"/>
+          <path d="M16 2C9.4 2 4 7.4 4 14c0 9 12 24 12 24s12-15 12-24C28 7.4 22.6 2 16 2z" fill="#E8530A"/>
+          <circle cx="16" cy="14" r="5" fill="white"/>
+        </svg>`
+      );
+
+      _marker = new google.maps.Marker({
+        position: center, map: _map, draggable: true,
+        animation: google.maps.Animation.DROP,
+        icon: { url: 'data:image/svg+xml;charset=UTF-8,' + svgPin, anchor: new google.maps.Point(16, 40) },
+      });
+
+      _geocoder = new google.maps.Geocoder();
+
+      _marker.addListener('dragend', e => _revGeocode(e.latLng.lat(), e.latLng.lng()));
+      _map.addListener('click', e => {
+        _marker.setPosition(e.latLng);
+        _bounce();
+        _revGeocode(e.latLng.lat(), e.latLng.lng());
+      });
+
+      _autocomplete = new google.maps.places.Autocomplete(
+        document.getElementById('ap-search-box'),
+        { componentRestrictions: { country: 'in' }, fields: ['geometry','formatted_address','address_components'] }
+      );
+      _autocomplete.addListener('place_changed', () => {
+        const p = _autocomplete.getPlace();
+        if (!p.geometry) return;
+        _map.setCenter(p.geometry.location);
+        _map.setZoom(16);
+        _marker.setPosition(p.geometry.location);
+        _bounce();
+        _parse(p.formatted_address, p.geometry.location.lat(), p.geometry.location.lng(), p.address_components);
+      });
+    } else {
+      google.maps.event.trigger(_map, 'resize');
+      _map.setCenter(center);
+      _marker.setPosition(center);
+    }
+  }
+
+  function _bounce() {
+    if (!_marker) return;
+    _marker.setAnimation(google.maps.Animation.BOUNCE);
+    setTimeout(() => _marker.setAnimation(null), 700);
+  }
+
+  function _revGeocode(lat, lng) {
+    document.getElementById('ap-addr-main').textContent = 'Identifying address…';
+    _geocoder.geocode({ location: { lat, lng } }, (results, status) => {
+      if (status === 'OK' && results[0]) {
+        _parse(results[0].formatted_address, lat, lng, results[0].address_components);
+      } else {
+        _parse(`${lat.toFixed(6)}, ${lng.toFixed(6)}`, lat, lng, []);
+      }
+    });
+  }
+
+  function _parse(address, lat, lng, components) {
+    let city = '', state = '', pincode = '';
+    (components || []).forEach(c => {
+      if (c.types.includes('locality'))                    city    = c.long_name;
+      if (c.types.includes('administrative_area_level_1')) state   = c.long_name;
+      if (c.types.includes('postal_code'))                 pincode = c.long_name;
+    });
+    _selected = { address, lat: +lat.toFixed(7), lng: +lng.toFixed(7), city, state, pincode };
+    document.getElementById('ap-addr-main').textContent = address;
+    document.getElementById('ap-addr-sub').textContent  = `${lat.toFixed(5)}, ${lng.toFixed(5)}${city ? ' · ' + city : ''}${pincode ? ' · ' + pincode : ''}`;
+    document.getElementById('ap-use-btn').disabled = false;
+  }
+
+  return {
+    open(opts = {}) {
+      _onSelect = opts.onSelect || null;
+      document.getElementById('ap-title').textContent        = opts.title || 'Select Location';
+      document.getElementById('ap-search-box').value         = opts.defaultAddress || '';
+      document.getElementById('ap-addr-main').textContent    = 'Search or drag the pin to select location';
+      document.getElementById('ap-addr-sub').textContent     = '';
+      document.getElementById('ap-use-btn').disabled         = true;
+      document.getElementById('ap-overlay').style.display    = 'flex';
+      document.body.style.overflow = 'hidden';
+      _selected = null;
+      const lat = parseFloat(opts.defaultLat) || 18.5204;
+      const lng = parseFloat(opts.defaultLng) || 73.8567;
+      setTimeout(() => _initMap(lat, lng), 80);
+    },
+
+    close() {
+      document.getElementById('ap-overlay').style.display = 'none';
+      document.body.style.overflow = '';
+    },
+
+    confirm() {
+      if (!_selected) return;
+      if (_onSelect) _onSelect(_selected);
+      AddressPicker.close();
+    },
+
+    useMyLocation() {
+      const btn = document.getElementById('ap-locate-btn');
+      btn.textContent = '📡 Locating…'; btn.disabled = true;
+      if (!navigator.geolocation) {
+        if (typeof Toast !== 'undefined') Toast.show('Geolocation not supported', 'error');
+        btn.textContent = '📡 Use My Location'; btn.disabled = false; return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const { latitude: lat, longitude: lng } = pos.coords;
+          if (_map) { _map.setCenter({ lat, lng }); _map.setZoom(17); }
+          if (_marker) { _marker.setPosition({ lat, lng }); _bounce(); }
+          _revGeocode(lat, lng);
+          btn.textContent = '📡 Use My Location'; btn.disabled = false;
+        },
+        () => {
+          if (typeof Toast !== 'undefined') Toast.show('Location access denied. Search manually.', 'error');
+          btn.textContent = '📡 Use My Location'; btn.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    },
+  };
+})();
+
+// ── addressField(inputId, latId, lngId, title) ──
+// Attaches a "📍 Map" button to an address input
+// addressField(inputId, latId, lngId, title, onSelectExtra)
+// onSelectExtra(result) receives full { address, lat, lng, city, state, pincode }
+function addressField(inputId, latId, lngId, title, onSelectExtra) {
+  const input = document.getElementById(inputId);
+  if (!input || input.dataset.apAttached) return;
+  input.dataset.apAttached = '1';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'address-field-wrap';
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'address-map-trigger';
+  btn.innerHTML = '📍 Map';
+  btn.onclick = () => {
+    const curLat = parseFloat(document.getElementById(latId)?.value);
+    const curLng = parseFloat(document.getElementById(lngId)?.value);
+    AddressPicker.open({
+      title: title || 'Select Location',
+      defaultAddress: input.value,
+      defaultLat: curLat || 18.5204,
+      defaultLng: curLng || 73.8567,
+      onSelect: (result) => {
+        input.value = result.address;
+        const lEl = document.getElementById(latId);
+        const gEl = document.getElementById(lngId);
+        if (lEl) lEl.value = result.lat;
+        if (gEl) gEl.value = result.lng;
+        input.dispatchEvent(new Event('change'));
+        if (typeof onSelectExtra === 'function') onSelectExtra(result);
+      },
+    });
+  };
+  wrap.appendChild(btn);
+}
+</script>
+
+
+

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Track Order — BuildXchange</title>
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+</head>
+<body>
+<div id="navbar-wrap"></div>
+
+<main>
+  <div class="container" style="padding-top:28px;padding-bottom:48px;max-width:860px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
+      <div>
+        <h2>Track Order</h2>
+        <div style="font-size:13px;color:var(--ink-3);margin-top:3px" id="order-id-label">Loading…</div>
+      </div>
+      <div id="order-status-badge"></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+
+      <!-- Timeline -->
+      <div>
+        <div class="card card-padded" style="margin-bottom:16px">
+          <h3 style="font-size:14px;margin-bottom:18px">Order Status</h3>
+          <div class="timeline" id="timeline">
+            <div style="color:var(--ink-3);font-size:13px">Loading…</div>
+          </div>
+        </div>
+
+        <!-- Order items -->
+        <div class="card card-padded">
+          <h3 style="font-size:14px;margin-bottom:14px">Items</h3>
+          <div id="order-items-list"></div>
+        </div>
+      </div>
+
+      <!-- Map + Details -->
+      <div>
+        <div class="card" style="overflow:hidden;margin-bottom:16px">
+          <div id="tracking-map" style="height:260px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--ink-3);font-size:13px">
+            📍 Delivery route map
+          </div>
+        </div>
+
+        <div class="card card-padded" style="margin-bottom:16px">
+          <h3 style="font-size:14px;margin-bottom:14px">Delivery Info</h3>
+          <div id="delivery-info" style="font-size:13px;color:var(--ink-2)">
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;justify-content:space-between">
+                <span style="color:var(--ink-3)">Transporter</span>
+                <span id="transporter-name">Pending assignment</span>
+              </div>
+              <div style="display:flex;justify-content:space-between">
+                <span style="color:var(--ink-3)">Vehicle</span>
+                <span id="vehicle-info">—</span>
+              </div>
+              <div style="display:flex;justify-content:space-between">
+                <span style="color:var(--ink-3)">Est. Delivery</span>
+                <span id="est-delivery" style="color:var(--orange);font-weight:500">—</span>
+              </div>
+              <div style="display:flex;justify-content:space-between">
+                <span style="color:var(--ink-3)">Contact</span>
+                <span id="transporter-phone">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card card-padded">
+          <h3 style="font-size:14px;margin-bottom:12px">Order Summary</h3>
+          <div id="order-summary" style="font-size:13px"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<div id="footer-wrap"></div>
+
+<script src="../assets/js/utils.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/api.js"></script>
+<script>
+  Auth.requireAuth();
+
+  const STATUS_STEPS = [
+    { key:'confirmed',   icon:'✅', label:'Order Confirmed',     desc:'Your order has been confirmed and payment received.' },
+    { key:'packed',      icon:'📦', label:'Packed',              desc:'Seller has packed the materials.' },
+    { key:'assigned',    icon:'🚛', label:'Transporter Assigned', desc:'A transporter has been assigned for delivery.' },
+    { key:'in_transit',  icon:'🛣️', label:'In Transit',          desc:'Your materials are on the way.' },
+    { key:'delivered',   icon:'🎉', label:'Delivered',           desc:'Materials delivered successfully.' },
+  ];
+
+  const STATUS_ORDER = STATUS_STEPS.map(s => s.key);
+
+  async function loadTracking() {
+    const id = Params.get('id');
+    if (!id) { window.location.href = '/dashboards/buyer.html'; return; }
+
+    try {
+      const res   = await API.orders.getTracking(id);
+      const order = res.data || res;
+      renderOrder(order);
+    } catch(e) {
+      document.getElementById('timeline').innerHTML = `<p style="color:var(--ink-3)">Could not load order. <a href="/dashboards/buyer.html" style="color:var(--orange)">Go to dashboard</a></p>`;
+    }
+  }
+
+  function renderOrder(order) {
+    document.title = `Order #${order.id?.slice(0,8)} — BuildXchange`;
+    document.getElementById('order-id-label').textContent = `Order #${order.id?.slice(0,8)?.toUpperCase()} · ${Fmt.dateTime(order.created_at)}`;
+
+    const statusBadge = document.getElementById('order-status-badge');
+    const statusMap = { confirmed:'badge-info', packed:'badge-pending', assigned:'badge-pending', in_transit:'badge-warning', delivered:'badge-active' };
+    statusBadge.innerHTML = `<span class="badge ${statusMap[order.status] || 'badge-info'}" style="font-size:12px;padding:5px 12px">${order.status?.replace('_',' ').toUpperCase()}</span>`;
+
+    // Timeline
+    const currentIdx = STATUS_ORDER.indexOf(order.status);
+    document.getElementById('timeline').innerHTML = STATUS_STEPS.map((step, i) => {
+      const isDone   = i < currentIdx;
+      const isActive = i === currentIdx;
+      return `
+        <div class="timeline-item ${isDone ? 'done' : ''}">
+          <div class="timeline-line">
+            <div class="timeline-dot ${isDone ? 'done' : isActive ? 'active' : ''}">${isDone ? '✓' : step.icon}</div>
+            ${i < STATUS_STEPS.length - 1 ? '<div class="timeline-connector"></div>' : ''}
+          </div>
+          <div class="timeline-content">
+            <div class="title" style="${isActive ? 'color:var(--orange);font-weight:600' : ''}">${step.label}</div>
+            <div class="meta">${isActive ? step.desc : isDone ? `Completed · ${Fmt.dateTime(order.status_timestamps?.[step.key] || order.updated_at)}` : 'Pending'}</div>
+          </div>
+        </div>`;
+    }).join('');
+
+    // Order items
+    const itemsEl = document.getElementById('order-items-list');
+    itemsEl.innerHTML = (order.items || []).map(item => `
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:0.5px solid var(--border)">
+        <div style="font-size:20px;width:32px;text-align:center">📦</div>
+        <div style="flex:1">
+          <div style="font-size:13px;font-weight:500;color:var(--ink)">${item.name}</div>
+          <div style="font-size:11px;color:var(--ink-3)">${item.quantity} ${item.unit}</div>
+        </div>
+        <div style="font-weight:600;color:var(--ink)">${Fmt.currency(item.unit_price * item.quantity)}</div>
+      </div>`).join('') || '<p style="color:var(--ink-3);font-size:13px">No items</p>';
+
+    // Delivery info
+    if (order.delivery) {
+      document.getElementById('transporter-name').textContent = order.delivery.transporter_name || 'Assigned';
+      document.getElementById('vehicle-info').textContent     = order.delivery.vehicle_number || '—';
+      document.getElementById('est-delivery').textContent     = order.delivery.estimated_delivery ? Fmt.date(order.delivery.estimated_delivery) : 'Today by 6 PM';
+      document.getElementById('transporter-phone').textContent = order.delivery.transporter_phone || '—';
+    }
+
+    // Summary
+    document.getElementById('order-summary').innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--ink-3)">Subtotal</span><span>${Fmt.currency(order.subtotal)}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--ink-3)">Delivery</span><span>${Fmt.currency(order.delivery_cost)}</span></div>
+        <div style="display:flex;justify-content:space-between;font-weight:700;font-size:15px;padding-top:8px;border-top:0.5px solid var(--border)">
+          <span>Total Paid</span><span style="color:var(--orange)">${Fmt.currency(order.total)}</span>
+        </div>
+        <a href="#" style="font-size:12px;color:var(--orange);margin-top:4px">📄 Download GST Invoice</a>
+      </div>`;
+
+    // Map
+    if (order.delivery?.pickup_lat && order.delivery?.drop_lat) {
+      window._routeData = {
+        origin: { lat: parseFloat(order.delivery.pickup_lat), lng: parseFloat(order.delivery.pickup_lng) },
+        dest:   { lat: parseFloat(order.delivery.drop_lat),   lng: parseFloat(order.delivery.drop_lng) },
+      };
+    }
+  }
+
+  window.initMap = function() {
+    if (!window._routeData || typeof google === 'undefined') return;
+    Maps.showRoute('tracking-map', window._routeData.origin, window._routeData.dest);
+  };
+
+  loadComponent('#navbar-wrap', '../components/navbar.html');
+  loadComponent('#footer-wrap', '../components/footer.html');
+  loadTracking();
+
+  // Auto-refresh every 30s if in transit
+  setInterval(loadTracking, 30000);
+</script>
+<script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyC7A04ogcRl3gUgxoq4LRlMn0AlO0Cm5DE&callback=initMap" async defer></script>
+</body>
+</html>
+
+
+
